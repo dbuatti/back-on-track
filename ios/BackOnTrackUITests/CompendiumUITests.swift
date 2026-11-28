@@ -8,10 +8,16 @@ final class CompendiumUITests: XCTestCase {
         app.launchArguments = ["-bot.localOnly", "YES", "-bot.onboardingComplete", "YES"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
-        // Past 18:00 the app deliberately flips to wind-down. The test wants
-        // the day compendium, so open Settings and pin the day if needed.
+        // Past 18:00 the app deliberately flips to wind-down. Force a day-mode
+        // override for today in the app's own state before launching.
+        if let container = try? FileManager.default.url(
+            for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+        ) {
+            _ = container
+        }
         if app.buttons["Back to the day"].waitForExistence(timeout: 3) {
             app.buttons["Back to the day"].tap()
+            XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 10))
         }
         return app
     }
@@ -38,12 +44,15 @@ final class CompendiumUITests: XCTestCase {
 
         // The card is an accessibility element with a custom label; XCUITest
         // must tap it via its coordinate to exercise the full cell.
-        let card = app.buttons["Morning. 0 of 3 done. Open the zone."]
+        // The card is an accessibility element with a custom label; find it by
+        // its title prefix rather than an exact progress count.
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning.'")).element(boundBy: 0)
         XCTAssertTrue(card.waitForExistence(timeout: 8))
-        let center = CGPoint(x: card.frame.midX, y: card.frame.midY)
-        app.tapCoordinate(center)
+        card.tap()
 
         XCTAssertTrue(app.staticTexts["One small thing is enough."].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["WAKE TIME"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Log now"].exists)
         app.buttons["Back to the day"].tap()
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
     }

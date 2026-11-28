@@ -44,7 +44,7 @@ struct RootView: View {
         }
         .onAppear { refreshMode() }
         .onReceive(modeClock) { _ in refreshMode() }
-        .onChange(of: store.state.settings.compendium?.mode) { _, _ in refreshMode() }
+        .onChange(of: store.state.settings.updatedAt) { _, _ in refreshMode() }
         .onChange(of: store.hasBootstrapped) { _, _ in refreshMode() }
         .onOpenURL { url in
             Task { await auth.handleAuthCallback(url) }

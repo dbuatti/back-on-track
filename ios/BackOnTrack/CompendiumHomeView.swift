@@ -6,7 +6,7 @@ struct CompendiumHomeView: View {
 
     @State private var preview: DayCard?
     @State private var showSettings = false
-    @StateObject private var router = ZoneRouter()
+    @State private var zoneCardID = ""
 
     private var cards: [DayCard] { store.displayOrder() }
 
@@ -33,8 +33,11 @@ struct CompendiumHomeView: View {
                     .accessibilityLabel("Make this day yours")
                 }
             }
-            .sheet(isPresented: $router.isOpen) {
-                ZoneView(cardID: router.cardID)
+            .sheet(isPresented: Binding(
+                get: { !zoneCardID.isEmpty },
+                set: { if !$0 { zoneCardID = "" } }
+            )) {
+                ZoneView(cardID: zoneCardID)
                     .environmentObject(store)
                     .environmentObject(whisper)
             }
@@ -77,21 +80,14 @@ struct CompendiumHomeView: View {
     // MARK: Board
 
     private var board: some View {
-        VStack(spacing: 12) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 12) {
-                    ForEach(row) { card in
-                        ZoneCardView(
-                            card: card,
-                            progress: store.progress(for: card),
-                            palette: BotComic.zone(card.kind)
-                        ) {
-                            router.open(card.id)
-                        }
-                    }
-                    if row.count == 1 {
-                        Spacer(minLength: 0)
-                    }
+        VStack(spacing: 14) {
+            ForEach(cards) { card in
+                ZoneCardView(
+                    card: card,
+                    progress: store.progress(for: card),
+                    palette: BotComic.zone(card.kind)
+                ) {
+                    zoneCardID = card.id
                 }
             }
 
@@ -119,22 +115,6 @@ struct CompendiumHomeView: View {
                 .accessibilityLabel("Add another card to the day")
             }
         }
-    }
-
-    private var rows: [[DayCard]] {
-        let items = cards
-        guard !items.isEmpty else { return [] }
-        var out: [[DayCard]] = []
-        var index = 0
-        while index < items.count {
-            if index == items.count - 1 && items.count % 2 == 1 {
-                out.append([items[index]])
-            } else {
-                out.append(Array(items[index..<min(index + 2, items.count)]))
-            }
-            index += 2
-        }
-        return out
     }
 
     // MARK: Deck
@@ -275,7 +255,7 @@ struct ZoneCardView: View {
             .comicPanel(face: complete ? BotComic.settled : palette.face, settled: complete)
             .comicSpacing()
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(.borderless)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
     }
