@@ -4,6 +4,7 @@ struct ShelvesView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var whisper: WhisperManager
     @State private var showingLab = false
+    @State private var showingOldHome = false
     @State private var activeShelfId: String = ""
 
     private var shelves: [Shelf] { store.state.settings.shelves }
@@ -76,6 +77,26 @@ struct ShelvesView: View {
                     }
                     .buttonStyle(.plain)
 
+                    Button { showingOldHome = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.title2)
+                                .foregroundStyle(BotTheme.soft)
+                                .frame(width: 44, height: 44)
+                                .background(BotTheme.line.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("The old home").font(BotTheme.headingFont).foregroundStyle(BotTheme.ink)
+                                Text("The full list, kept here in case you want it.").font(.caption).foregroundStyle(BotTheme.soft)
+                            }
+                            Spacer()
+                            Image(systemName: "arrow.right").foregroundStyle(BotTheme.soft)
+                        }
+                        .padding(16)
+                        .background(BotTheme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(BotTheme.line.opacity(0.4), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
                     if !closeAtHand.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             BotSectionHeader(title: "Close at hand", systemImage: "hand.raised", tint: BotTheme.accent)
@@ -138,6 +159,12 @@ struct ShelvesView: View {
                 LaboratoryView()
                     .environmentObject(store)
                     .environmentObject(whisper)
+            }
+            .sheet(isPresented: $showingOldHome) {
+                HomeView()
+                    .environmentObject(store)
+                    .environmentObject(whisper)
+                    .presentationDragIndicator(.visible)
             }
         }
     }

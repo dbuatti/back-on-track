@@ -5,8 +5,24 @@ struct RootView: View {
     @EnvironmentObject var store: AppStore
     @StateObject private var whisper = WhisperManager()
     @State private var tab: Tab = .home
+    @State private var mode: AppMode = .day
+
+    /// A plain timer, not a `TimelineView`: wrapping the whole app in one
+    /// rebuilds the navigation stack on every tick and breaks scrolling.
+    private let modeClock = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     enum Tab { case home, windDown, focus, links, time, shelves }
+
+    private var dayInterface: some View {
+        TabView(selection: $tab) {
+            CompendiumHomeView().tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
+            WindDownView().tabItem { Label("Wind down", systemImage: "moon") }.tag(Tab.windDown)
+            FocusView().tabItem { Label("Focus", systemImage: "target") }.tag(Tab.focus)
+            LinksView().tabItem { Label("Links", systemImage: "link") }.tag(Tab.links)
+            CozyTimeView().tabItem { Label("Time", systemImage: "timer") }.tag(Tab.time)
+            ShelvesView().tabItem { Label("Shelves", systemImage: "tray") }.tag(Tab.shelves)
+        }
+    }
 
     var body: some View {
         Group {
@@ -18,17 +34,18 @@ struct RootView: View {
                 SignInView()
             } else if !store.isReady {
                 ProgressView("Loading…")
+            } else if mode == .windDown {
+                WindDownModeView()
+                    .environmentObject(store)
+                    .environmentObject(whisper)
             } else {
-                TabView(selection: $tab) {
-                    HomeView().tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
-                    WindDownView().tabItem { Label("Wind down", systemImage: "moon") }.tag(Tab.windDown)
-                    FocusView().tabItem { Label("Focus", systemImage: "target") }.tag(Tab.focus)
-                    LinksView().tabItem { Label("Links", systemImage: "link") }.tag(Tab.links)
-                    CozyTimeView().tabItem { Label("Time", systemImage: "timer") }.tag(Tab.time)
-                    ShelvesView().tabItem { Label("Shelves", systemImage: "tray") }.tag(Tab.shelves)
-                }
+                dayInterface
             }
         }
+        .onAppear { refreshMode() }
+        .onReceive(modeClock) { _ in refreshMode() }
+        .onChange(of: store.state.settings.compendium?.mode) { _, _ in refreshMode() }
+        .onChange(of: store.hasBootstrapped) { _, _ in refreshMode() }
         .onOpenURL { url in
             Task { await auth.handleAuthCallback(url) }
         }
@@ -55,6 +72,12 @@ struct RootView: View {
                     .allowsHitTesting(false)
             }
         }
+        .allowsHitTesting(true)
+    }
+
+    private func refreshMode() {
+        let next = CompendiumEngine.effectiveMode(store.compendium.mode)
+        if next != mode { mode = next }
     }
 }
 

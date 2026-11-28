@@ -17,7 +17,7 @@ targets:
       properties:
         CFBundleDisplayName: Back on Track
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "91"
+        CFBundleVersion: "93"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -55,5 +55,22 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: "6SPV96FZW9"
         PRODUCT_BUNDLE_IDENTIFIER: "com.danielebuatti.backontrack.tests"
+        GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/BackOnTrack.app/BackOnTrack"
         BUNDLE_LOADER: "$(TEST_HOST)"
+
+  BackOnTrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BackOnTrackUITests
+    dependencies:
+      - target: BackOnTrack
+    settings:
+      base:
+        SWIFT_VERSION: "5.10"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: "6SPV96FZW9"
+        PRODUCT_BUNDLE_IDENTIFIER: "com.danielebuatti.backontrack.uitests"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: BackOnTrack

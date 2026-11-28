@@ -30,6 +30,12 @@ enum StateMerge {
         result.settings.lists.morning = union(a.lists.morning, b.lists.morning)
         result.settings.lists.anchors = union(a.lists.anchors, b.lists.anchors)
         result.settings.lists.instead = union(a.lists.instead, b.lists.instead)
+        var zones = b.lists.zones
+        for (key, items) in a.lists.zones {
+            zones[key] = union(items, zones[key] ?? [])
+        }
+        result.settings.lists.zones = zones
+        result.settings.compendium = mergeCompendium(a.compendium, b.compendium, incomingWins: incomingWins)
         result.settings.shelves = unionShelves(a.shelves, b.shelves)
         result.settings.loans = union(a.loans, b.loans)
         result.settings.myLinks = union(a.myLinks, b.myLinks)
@@ -103,6 +109,42 @@ enum StateMerge {
             result.bankedMinutes = max(a.bankedMinutes, result.bankedMinutes)
             result.custom = Array(Set(a.custom + result.custom))
         }
+        return result
+    }
+
+    /// The compendium is iPhone-only for now, so it is merged conservatively:
+    /// cards are unioned by id, and a device that never opened the new Home
+    /// (`nil`) must not wipe a layout the other device already made.
+    private static func mergeCompendium(_ a: CompendiumSettings?, _ b: CompendiumSettings?, incomingWins: Bool) -> CompendiumSettings? {
+        guard let a else { return b }
+        guard let b else { return a }
+        let primary = incomingWins ? b : a
+        let secondary = incomingWins ? a : b
+
+        var result = primary
+        var cards = primary.cards
+        let ids = Set(cards.map(\.id))
+        for card in secondary.cards where !ids.contains(card.id) { cards.append(card) }
+        result.cards = cards
+
+        if primary.board.slots.isEmpty {
+            result.board = secondary.board
+        } else {
+            result.board = primary.board
+        }
+        result.board.slots = Array(result.board.slots.prefix(DayBoard.maxSlots))
+        let onBoard = Set(result.board.slots)
+        var deck = result.board.deck
+        for id in secondary.board.deck where !deck.contains(id) && !onBoard.contains(id) {
+            deck.append(id)
+        }
+        result.board.deck = deck
+
+        var timers = primary.timers
+        for (key, timer) in secondary.timers where timers[key] == nil {
+            timers[key] = timer
+        }
+        result.timers = timers
         return result
     }
 }

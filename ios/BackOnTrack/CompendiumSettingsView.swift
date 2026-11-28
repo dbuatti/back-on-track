@@ -1,0 +1,231 @@
+import SwiftUI
+
+struct CompendiumSettingsView: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+
+    private var boardCards: [DayCard] { store.compendium.boardCards }
+    private var deckCards: [DayCard] { store.compendium.deckCards }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("Five cards is the whole table. Morning and Daily anchors are here by default — you can put either in the deck and nothing they hold is lost.")
+                        .font(.system(.footnote, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    boardSection
+                    deckSection
+                    feelSection
+                    resetSection
+                }
+                .padding(18)
+                .padding(.bottom, 24)
+            }
+            .background(BotComic.paper.ignoresSafeArea())
+            .navigationTitle("Make this day yours")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                }
+            }
+        }
+    }
+
+    // MARK: On the day
+
+    private var boardSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                ComicKicker(text: "On the day", color: BotComic.ink)
+                Spacer()
+                Text("\(boardCards.count) / \(DayBoard.maxSlots)")
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .foregroundStyle(BotComic.inkFaint)
+            }
+
+            ForEach(Array(boardCards.enumerated()), id: \.element.id) { index, card in
+                boardRow(card, index: index)
+                if index != boardCards.count - 1 {
+                    Divider().overlay(BotComic.rule)
+                }
+            }
+
+            if boardCards.isEmpty {
+                Text("The table is empty. Add a card from the deck below.")
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+            }
+        }
+        .padding(16)
+        .comicPanel()
+        .comicSpacing()
+    }
+
+    private func boardRow(_ card: DayCard, index: Int) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: card.kind.systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(BotComic.ink.opacity(0.8))
+                .frame(width: 22)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.title)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(BotComic.ink)
+                if card.kind.isEssential {
+                    Text("essential")
+                        .font(.system(.caption2, design: .rounded))
+                        .foregroundStyle(BotComic.inkFaint)
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            Menu {
+                Button("Move up") { store.moveSlot(from: index, to: max(0, index - 1)) }
+                    .disabled(index == 0)
+                Button("Move down") { store.moveSlot(from: index, to: min(boardCards.count - 1, index + 1)) }
+                    .disabled(index == boardCards.count - 1)
+                Divider()
+                Button("Put in the deck") { store.moveCardToDeck(card.id) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3)
+                    .foregroundStyle(BotComic.inkSoft)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("\(card.title) options")
+        }
+    }
+
+    // MARK: Deck
+
+    private var deckSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ComicKicker(text: "The deck", color: BotComic.ink)
+
+            if deckCards.isEmpty {
+                Text("Everything is on the day.")
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+            }
+
+            ForEach(deckCards) { card in
+                HStack(spacing: 12) {
+                    Image(systemName: card.kind.systemImage)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(BotComic.ink.opacity(0.8))
+                        .frame(width: 22)
+                    Text(card.title)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Spacer(minLength: 6)
+                    Button {
+                        store.placeCard(card.id, at: boardCards.count)
+                        Haptics.gentle()
+                    } label: {
+                        Text("Add")
+                            .font(.system(.caption, design: .rounded).weight(.bold))
+                            .foregroundStyle(store.canAddCard ? BotComic.ink : BotComic.inkFaint)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .stroke(BotComic.inkFaint, lineWidth: 1.5)
+                            )
+                    }
+                    .buttonStyle(ComicPressStyle())
+                    .disabled(!store.canAddCard)
+                }
+            }
+
+            if !store.canAddCard {
+                Text("The table holds five. Put one back in the deck first.")
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(BotComic.inkFaint)
+            }
+        }
+        .padding(16)
+        .comicPanel()
+        .comicSpacing()
+    }
+
+    // MARK: Feel
+
+    private var feelSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ComicKicker(text: "Feel", color: BotComic.ink)
+
+            Toggle(isOn: Binding(
+                get: { store.compendium.board.sinkCompleted },
+                set: { store.setSinkCompleted($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Finished cards sink")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Text("Off keeps the table still. Either way nothing moves until you finish something.")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(BotComic.ink)
+
+            Divider().overlay(BotComic.rule)
+
+            Toggle(isOn: Binding(
+                get: { store.compendium.mode.autoEnabled },
+                set: { store.setAutoWindDown($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Wind down comes in by itself")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Text("The whole app turns to the evening side. One tap brings the day back.")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(BotComic.ink)
+
+            if store.compendium.mode.autoEnabled {
+                HStack(spacing: 10) {
+                    Text("Starts at")
+                        .font(.system(.subheadline, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                    Picker("Starts at", selection: Binding(
+                        get: { store.compendium.mode.autoAtHour },
+                        set: { store.setWindDownHour($0) }
+                    )) {
+                        ForEach([17, 18, 19, 20, 21], id: \.self) { hour in
+                            Text("\(hour):00").tag(hour)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(BotComic.ink)
+                    Spacer()
+                }
+            }
+        }
+        .padding(16)
+        .comicPanel()
+        .comicSpacing()
+    }
+
+    // MARK: Reset
+
+    private var resetSection: some View {
+        ComicButton("Restore the gentle default board", systemImage: "arrow.counterclockwise") {
+            store.resetBoard()
+            Haptics.gentle()
+        }
+        .padding(.top, 4)
+    }
+}

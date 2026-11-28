@@ -1,0 +1,209 @@
+import XCTest
+@testable import BackOnTrack
+
+final class CompendiumTests: XCTestCase {
+    private func date(hour: Int, minute: Int = 0) -> Date {
+        var components = DateComponents()
+        components.year = 2026
+        components.month = 11
+        components.day = 28
+        components.hour = hour
+        components.minute = minute
+        return Calendar.current.date(from: components)!
+    }
+
+    private func card(_ kind: CardKind) -> DayCard {
+        DayCard(kind: kind)
+    }
+
+    // MARK: Board
+
+    func testDefaultBoardLeavesTheFifthSlotOpen() {
+        let c = CompendiumSettings.default
+        XCTAssertEqual(c.board.slots, ["morning", "anchors", "focus", "communications"])
+        XCTAssertEqual(c.board.slots.count, 4)
+        XCTAssertTrue(c.board.slots.count < DayBoard.maxSlots)
+        XCTAssertEqual(Set(c.board.deck), ["study", "recreation", "housework", "freeTime"])
+        XCTAssertEqual(c.cards.count, CardKind.allCases.count)
+    }
+
+    func testBoardNeverHoldsMoreThanFiveCards() {
+        let board = DayBoard(slots: ["a", "b", "c", "d", "e", "f", "g"], deck: [])
+        XCTAssertEqual(board.slots.count, DayBoard.maxSlots)
+    }
+
+    func testMorningAndAnchorsAreTheOnlyEssentials() {
+        XCTAssertEqual(CardKind.allCases.filter(\.isEssential), [.morning, .anchors])
+    }
+
+    // MARK: Progress
+
+    func testTaskProgressCountsCheckedTasks() {
+        let tasks = [
+            ListItem(id: "t1", text: "One"),
+            ListItem(id: "t2", text: "Two"),
+            ListItem(id: "t3", text: "Three"),
+            ListItem(id: "t4", text: "Four")
+        ]
+        let progress = CompendiumEngine.progress(
+            for: card(.morning),
+            tasks: tasks,
+            checks: ["t1": true, "t3": true],
+            timer: nil
+        )
+        XCTAssertEqual(progress.total, 4)
+        XCTAssertEqual(progress.done, 2)
+        XCTAssertEqual(progress.remaining, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(progress.waterLevel, 0.5, accuracy: 0.0001)
+        XCTAssertFalse(progress.isComplete)
+        XCTAssertFalse(progress.isEmpty)
+    }
+
+    func testEmptyZoneIsNotTreatedAsComplete() {
+        let progress = CompendiumEngine.progress(for: card(.study), tasks: [], checks: [:], timer: nil)
+        XCTAssertTrue(progress.isEmpty)
+        XCTAssertFalse(progress.isComplete)
+        XCTAssertEqual(progress.remaining, 1, accuracy: 0.0001)
+    }
+
+    func testAllTasksDoneCompletesTheZone() {
+        let tasks = [ListItem(id: "t1", text: "One")]
+        let progress = CompendiumEngine.progress(for: card(.anchors), tasks: tasks, checks: ["t1": true], timer: nil)
+        XCTAssertTrue(progress.isComplete)
+        XCTAssertEqual(progress.waterLevel, 1, accuracy: 0.0001)
+    }
+
+    func testTimerProgressDrainsAndNeverGoesNegative() {
+        let start = date(hour: 9)
+        let timer = ZoneTimer(
+            plannedSeconds: 600,
+            accumulated: 0,
+            startedAt: start.timeIntervalSince1970,
+            day: dayKey(start)
+        )
+        let halfway = CompendiumEngine.progress(
+            for: card(.focus),
+            tasks: [],
+            checks: [:],
+            timer: timer,
+            now: start.addingTimeInterval(300)
+        )
+        XCTAssertEqual(halfway.remaining, 0.5, accuracy: 0.0001)
+
+        let overdue = CompendiumEngine.progress(
+            for: card(.focus),
+            tasks: [],
+            checks: [:],
+            timer: timer,
+            now: start.addingTimeInterval(9999)
+        )
+        XCTAssertEqual(overdue.remaining, 0, accuracy: 0.0001)
+        XCTAssertTrue(overdue.isComplete)
+    }
+
+    func testManualZoneCompletesOnlyWhenMarked() {
+        let open = CompendiumEngine.progress(for: card(.freeTime), tasks: [], checks: [:], timer: nil)
+        XCTAssertEqual(open.remaining, 1, accuracy: 0.0001)
+        let done = CompendiumEngine.progress(
+            for: card(.freeTime),
+            tasks: [],
+            checks: [:],
+            timer: ZoneTimer(day: dayKey(), done: true)
+        )
+        XCTAssertTrue(done.isComplete)
+    }
+
+    // MARK: Display order
+
+    func testSinkingIsOffByDefault() {
+        let c = CompendiumSettings.default
+        XCTAssertFalse(c.board.sinkCompleted)
+    }
+
+    func testCompletedCardsSinkOnlyWhenEnabled() {
+        let c = CompendiumSettings.default
+        var progress: [String: CardProgress] = [:]
+        for card in c.cards { progress[card.id] = .full }
+        progress["morning"] = CardProgress(total: 1, done: 1, remaining: 0, isEmpty: false, isComplete: true)
+
+        let stable = CompendiumEngine.displayOrder(cards: c.cards, board: c.board, progress: progress)
+        XCTAssertEqual(stable.first?.id, "morning")
+
+        var sinking = c.board
+        sinking.sinkCompleted = true
+        let sunk = CompendiumEngine.displayOrder(cards: c.cards, board: sinking, progress: progress)
+        XCTAssertEqual(sunk.last?.id, "morning")
+        // The stored layout is untouched.
+        XCTAssertEqual(c.board.slots.first, "morning")
+    }
+
+    // MARK: Evening mode
+
+    func testWindDownStartsAtSix() {
+        let mode = ModeState()
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 17, minute: 59)), .day)
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 18)), .windDown)
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 23)), .windDown)
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 4)), .windDown)
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 8)), .day)
+    }
+
+    func testOverrideHoldsForTheRestOfTheDay() {
+        var mode = ModeState()
+        mode.overrideDay = dayKey(date(hour: 19))
+        mode.overrideMode = .day
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 20)), .day)
+
+        mode.overrideDay = dayKey(date(hour: 20).addingTimeInterval(-86_400))
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 20)), .windDown)
+    }
+
+    func testAutoWindDownCanBeTurnedOff() {
+        var mode = ModeState()
+        mode.autoEnabled = false
+        XCTAssertEqual(CompendiumEngine.effectiveMode(mode, now: date(hour: 21)), .day)
+    }
+
+    // MARK: Decoding and merging
+
+    func testOldStateWithoutCompendiumStillDecodes() throws {
+        let json = """
+        { "settings": { "targetBed": "22:30", "updatedAt": 1 }, "days": {} }
+        """
+        let state = try JSONDecoder().decode(AppState.self, from: Data(json.utf8))
+        XCTAssertNil(state.settings.compendium)
+        XCTAssertTrue(state.settings.lists.zones.isEmpty)
+    }
+
+    func testCompendiumSurvivesMergeWhenTheOtherSideHasNone() {
+        var local = AppState()
+        local.settings.compendium = .default
+        var remote = AppState()
+        remote.settings.updatedAt = 10
+
+        let merged = StateMerge.merge(local: local, remote: remote)
+        XCTAssertNotNil(merged.settings.compendium)
+        XCTAssertEqual(merged.settings.compendium?.board.slots, CompendiumSettings.default.board.slots)
+    }
+
+    func testZoneTasksAreUnionedById() {
+        var local = AppState()
+        local.settings.lists.zones["study"] = [ListItem(id: "s1", text: "Read a page")]
+        var remote = AppState()
+        remote.settings.lists.zones["study"] = [ListItem(id: "s2", text: "Watch one talk")]
+        remote.settings.updatedAt = 5
+
+        let merged = StateMerge.merge(local: local, remote: remote)
+        let ids = Set((merged.settings.lists.zones["study"] ?? []).map(\.id))
+        XCTAssertEqual(ids, ["s1", "s2"])
+    }
+
+    func testCompendiumRoundTrips() throws {
+        var state = AppState()
+        state.settings.compendium = .default
+        let data = try JSONEncoder().encode(state)
+        let decoded = try JSONDecoder().decode(AppState.self, from: data)
+        XCTAssertEqual(decoded.settings.compendium?.board.slots, CompendiumSettings.default.board.slots)
+        XCTAssertEqual(decoded.settings.compendium?.cards.count, CardKind.allCases.count)
+    }
+}

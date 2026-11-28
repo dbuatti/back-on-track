@@ -71,6 +71,22 @@ sleep was logged, mood, program gaps and the chosen focus. It suggests exactly
 one small next action — log wake, log bed, pause, set an intention or pick an
 anchor. It never adds a score or pressure.
 
+## New day compendium (iPhone only, v1 shipped)
+
+A replacement Home screen on the iPhone: at most five comic-style cards, each a
+full-colour zone you can enter. Morning and Daily anchors are default
+essentials, configurable in Settings. Wind down is **not a card** — it is a
+whole-app mode that flips in at 18:00. Cards can be borrowed from a deck of
+trading-style cards; completed zones optionally sink to the bottom. Each zone
+shows progress as a darker tint rising from the bottom, plus a draining bar.
+The old Home is kept behind a "The old home" card in Shelves.
+
+The focus timer is separate from the Time bank: it measures one stretch on the
+chosen pull, while Time is the daily rest allowance. The two never share a
+balance.
+
+Do not change the web app for this feature until asked.
+
 ## Time, gently
 
 A dedicated **Time** tab holds a daily allowance (default 30 minutes) for the

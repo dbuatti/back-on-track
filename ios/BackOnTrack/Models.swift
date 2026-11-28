@@ -210,16 +210,21 @@ struct AppSettings: Codable, Hashable {
     var updatedAt: Double
     var doneForToday: String
     var lists: Lists
+    var compendium: CompendiumSettings?
 
     struct Lists: Codable, Hashable {
         var morning: [ListItem]
         var anchors: [ListItem]
         var instead: [ListItem]
+        /// Extra day-compendium zones, keyed by card id. Morning and anchors keep
+        /// using their own buckets so the web app still reads them.
+        var zones: [String: [ListItem]]
 
         init() {
             morning = []
             anchors = []
             instead = []
+            zones = [:]
         }
 
         init(from decoder: Decoder) throws {
@@ -227,6 +232,7 @@ struct AppSettings: Codable, Hashable {
             morning = try c.decodeIfPresent([ListItem].self, forKey: .morning) ?? []
             anchors = try c.decodeIfPresent([ListItem].self, forKey: .anchors) ?? []
             instead = try c.decodeIfPresent([ListItem].self, forKey: .instead) ?? []
+            zones = try c.decodeIfPresent([String: [ListItem]].self, forKey: .zones) ?? [:]
         }
     }
 
@@ -246,6 +252,7 @@ struct AppSettings: Codable, Hashable {
         updatedAt = 0
         doneForToday = ""
         lists = Lists()
+        compendium = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -265,6 +272,7 @@ struct AppSettings: Codable, Hashable {
         updatedAt = try c.decodeIfPresent(Double.self, forKey: .updatedAt) ?? 0
         doneForToday = try c.decodeIfPresent(String.self, forKey: .doneForToday) ?? ""
         lists = try c.decodeIfPresent(Lists.self, forKey: .lists) ?? Lists()
+        compendium = try c.decodeIfPresent(CompendiumSettings.self, forKey: .compendium)
     }
 }
 
