@@ -70,6 +70,37 @@ final class AppStore: ObservableObject {
             }
             UserDefaults.standard.set(true, forKey: "bot.selfRegSeededV1")
         }
+        // Existing installs predate the compendium's Time card. Add it once,
+        // without touching the user's own layout or wording.
+        if !UserDefaults.standard.bool(forKey: "bot.compendiumTimeCardV1") {
+            var c = state.settings.compendium ?? .default
+            if c.card(CardKind.addiction.rawValue) == nil {
+                c.cards.append(DayCard(kind: .addiction))
+            }
+            if !c.board.slots.contains(CardKind.addiction.rawValue)
+                && !c.board.deck.contains(CardKind.addiction.rawValue) {
+                if c.board.slots.count < DayBoard.maxSlots {
+                    c.board.slots.append(CardKind.addiction.rawValue)
+                } else {
+                    c.board.deck.append(CardKind.addiction.rawValue)
+                }
+            }
+            state.settings.compendium = c
+            UserDefaults.standard.set(true, forKey: "bot.compendiumTimeCardV1")
+            persistLocal()
+        }
+        // Communications was task-based before; switch it once if the user
+        // had not chosen a mode themselves.
+        if !UserDefaults.standard.bool(forKey: "bot.compendiumCommTimerV1") {
+            var c = state.settings.compendium ?? .default
+            if let idx = c.cards.firstIndex(where: { $0.id == CardKind.communications.rawValue }),
+               c.cards[idx].progressMode == .tasks {
+                c.cards[idx].progressMode = .timer
+            }
+            state.settings.compendium = c
+            UserDefaults.standard.set(true, forKey: "bot.compendiumCommTimerV1")
+            persistLocal()
+        }
         isReady = true
         hasBootstrapped = true
     }

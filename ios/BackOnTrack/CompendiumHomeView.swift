@@ -4,7 +4,6 @@ struct CompendiumHomeView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var whisper: WhisperManager
 
-    @State private var preview: DayCard?
     @State private var showSettings = false
     @State private var zoneCardID = ""
 
@@ -17,7 +16,6 @@ struct CompendiumHomeView: View {
                     header
                     board
                     deck
-                    footer
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 6)
@@ -45,15 +43,6 @@ struct CompendiumHomeView: View {
         .sheet(isPresented: $showSettings) {
             CompendiumSettingsView()
                 .environmentObject(store)
-        }
-        .overlay {
-            if let preview {
-                DeckPreview(card: preview, onPlace: {
-                    place(preview)
-                    self.preview = nil
-                }, onCancel: { self.preview = nil })
-                .transition(.opacity)
-            }
         }
     }
 
@@ -131,13 +120,19 @@ struct CompendiumHomeView: View {
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(store.compendium.deckCards) { card in
-                            DeckCardView(card: card) { preview = card }
+                    HStack(spacing: -42) {
+                        ForEach(Array(store.compendium.deckCards.enumerated()), id: \.element.id) { index, card in
+                            DeckCardView(card: card) {
+                                store.placeCard(card.id, at: store.compendium.board.slots.count)
+                                Haptics.gentle()
+                                whisper.show("in.")
+                            }
+                            .zIndex(Double(store.compendium.deckCards.count - index))
                         }
                     }
-                    .padding(.trailing, 8)
-                    .padding(.bottom, 4)
+                    .padding(.leading, 4)
+                    .padding(.trailing, 52)
+                    .padding(.bottom, 10)
                 }
                 .scrollClipDisabled()
             }
@@ -147,49 +142,7 @@ struct CompendiumHomeView: View {
 
     // MARK: Footer
 
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Divider().overlay(BotComic.rule)
-            HStack(spacing: 10) {
-                Text(store.state.settings.doneForToday == todayKey()
-                     ? "The day is closed. Nothing to keep up with."
-                     : "When you're done, close the day.")
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(BotComic.inkSoft)
-                Spacer(minLength: 8)
-                Button(store.state.settings.doneForToday == todayKey() ? "Reopen" : "Done") {
-                    let isDone = store.state.settings.doneForToday == todayKey()
-                    withAnimation(.easeOut(duration: 0.2)) { store.setDoneForToday(!isDone) }
-                    Haptics.gentle()
-                    whisper.show(isDone ? "back." : "enough.")
-                }
-                .font(.system(.caption, design: .rounded).weight(.semibold))
-                .foregroundStyle(BotComic.ink)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background {
-                    let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    ZStack {
-                        shape.fill(BotComic.ink).offset(x: 2, y: 2)
-                        shape.fill(BotComic.paperHi)
-                        shape.stroke(BotComic.ink, lineWidth: 1.8)
-                    }
-                }
-                .buttonStyle(ComicPressStyle())
-            }
-        }
-        .padding(.top, 6)
-    }
-
     // MARK: Actions
-
-    private func place(_ card: DayCard) {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-            store.placeCard(card.id, at: store.compendium.board.slots.count)
-        }
-        Haptics.gentle()
-        whisper.show("in.")
-    }
 
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: Date())
@@ -317,24 +270,47 @@ struct DrainBar: View {
 
 struct DeckCardView: View {
     let card: DayCard
-    let onTap: () -> Void
+    let onPlace: () -> Void
+
+    @State private var expanded = false
+
+    private var palette: ZonePalette { BotComic.zone(card.kind) }
 
     var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: card.kind.systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(BotComic.ink.opacity(0.8))
-                Spacer(minLength: 0)
+        VStack(spacing: 0) {
+            // The icon sits in the strip that stays visible when fanned.
+            Image(systemName: card.kind.systemImage)
+                .font(.system(size: 30, weight: .light))
+                .foregroundStyle(BotComic.ink.opacity(0.8))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if expanded {
                 ComicKicker(text: card.title, color: BotComic.ink.opacity(0.78))
+                Text(card.kind.blurb)
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.bottom, 4)
+
+                ComicButton("Bring it in", systemImage: "plus", face: palette.soft, action: onPlace)
             }
-            .padding(12)
-            .frame(width: 112, height: 132, alignment: .leading)
-            .comicPanel(face: BotComic.zone(card.kind).soft, inkX: 4, inkY: 5)
-            .comicSpacing(6)
         }
-        .buttonStyle(ComicPressStyle())
-        .accessibilityLabel("\(card.title). Bring it into the day.")
+        .padding(12)
+        .frame(width: expanded ? 196 : 162, height: expanded ? 264 : 216, alignment: .center)
+        .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
+        .comicSpacing(7)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if expanded {
+                expanded = false
+            } else {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { expanded = true }
+            }
+        }
+        .zIndex(expanded ? 200 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(expanded ? "\(card.title). Bring it into the day." : "\(card.title) card. Tap to expand.")
     }
 }
 

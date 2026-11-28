@@ -88,12 +88,113 @@ enum BotTheme {
 // Printed-comic tokens: warm paper, warm-brown ink (never black), flat panels
 // with a hard ink offset on the bottom/right and a thin white keyline on the
 // top/left. Every colour stays below 0.42 saturation so the day reads calm.
+//
+// Three art directions share one layout and one night-flip machine. Only the
+// palette changes between them — controls never move, so the surface area
+// stays small. Riso is the default; city and plush are selectable in Settings.
 
+/// The illustration direction. Deliberately palette-only: the panel geometry,
+/// card order and 6pm wind-down are identical in all three.
+enum ComicArtStyle: String, Codable, CaseIterable, Identifiable {
+    // Set 1 — art packs
+    case riso
+    case plush
+    case city
+    // Set 2 — linework registers
+    case supplement
+    case dominoes
+    case almanac
+
+    var id: String { rawValue }
+
+    /// Set this style belongs to, for the Settings section heading.
+    var family: String {
+        switch self {
+        case .riso, .plush, .city: return "Art packs"
+        case .supplement, .dominoes, .almanac: return "Linework"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .riso: return "Riso sunrise"
+        case .city: return "Paper city"
+        case .plush: return "Plush storybook"
+        case .supplement: return "Sunday supplement"
+        case .dominoes: return "Gouache dominoes"
+        case .almanac: return "Blueprint almanac"
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .riso: return "Two-colour print. Warm and graphic."
+        case .city: return "Deeper purples, like a lit street at dusk."
+        case .plush: return "Softer pinks, like a cloth picture book."
+        case .supplement: return "Broadsheet engraving. One hatch patch per panel."
+        case .dominoes: return "Flat gouache blobs with one confident ink line."
+        case .almanac: return "Field notes. Diagram linework, pencil pink."
+        }
+    }
+
+    /// The chosen style is kept in UserDefaults directly, so it survives even
+    /// before a state save and is not overwritten by an older sync pull.
+    static let storeKey = "bot.comicArtStyle"
+    static var current: ComicArtStyle {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: storeKey),
+                  let style = ComicArtStyle(rawValue: raw) else { return .riso }
+            return style
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: storeKey)
+        }
+    }
+}
+
+/// A zone's three tones. Stored as adaptive Colours; the style variants are
+/// built from explicit component triples so no iOS 17 colour APIs are needed.
 struct ZonePalette {
     let face: Color
     let deep: Color
     let soft: Color
 }
+
+/// Raw RGB components (0...1) for one tone in light and dark.
+private struct Tone {
+    let light: (CGFloat, CGFloat, CGFloat)
+    let dark: (CGFloat, CGFloat, CGFloat)
+
+    func color() -> Color {
+        dyn(
+            UIColor(red: light.0, green: light.1, blue: light.2, alpha: 1),
+            UIColor(red: dark.0, green: dark.1, blue: dark.2, alpha: 1)
+        )
+    }
+
+    /// Blend toward another tone by `fraction`, component-wise.
+    func blended(_ other: Tone, _ fraction: CGFloat) -> Tone {
+        func mix(_ a: (CGFloat, CGFloat, CGFloat), _ b: (CGFloat, CGFloat, CGFloat)) -> (CGFloat, CGFloat, CGFloat) {
+            (a.0 + (b.0 - a.0) * fraction,
+             a.1 + (b.1 - a.1) * fraction,
+             a.2 + (b.2 - a.2) * fraction)
+        }
+        return Tone(light: mix(light, other.light), dark: mix(dark, other.dark))
+    }
+}
+
+private let duskTone = Tone(
+    light: (0.604, 0.498, 0.690),
+    dark: (0.710, 0.655, 0.816)
+)
+private let roseTone = Tone(
+    light: (0.918, 0.741, 0.752),
+    dark: (0.325, 0.239, 0.271)
+)
+private let paperTone = Tone(
+    light: (0.961, 0.925, 0.867),
+    dark: (0.114, 0.094, 0.110)
+)
 
 enum BotComic {
     static let paper = dyn(UIColor(red: 0.961, green: 0.925, blue: 0.867, alpha: 1),
@@ -118,84 +219,100 @@ enum BotComic {
     static let keyline = dyn(UIColor(white: 1, alpha: 0.92),
                              UIColor(white: 1, alpha: 0.42))
 
+    /// A muted rose used by the plush direction's soft tones.
+    static let plushPink = dyn(UIColor(red: 0.918, green: 0.741, blue: 0.752, alpha: 1),
+                               UIColor(red: 0.325, green: 0.239, blue: 0.271, alpha: 1))
+
     static let greetingFont = Font.system(.largeTitle, design: .serif)
     static let kickerFont = Font.system(size: 11, weight: .bold)
     static let cardTitleFont = Font.system(.headline, design: .rounded).weight(.semibold)
     static let bodyFont = Font.system(.body, design: .rounded)
 
-    static func zone(_ kind: CardKind) -> ZonePalette {
+    /// The canonical riso tones for every zone kind, as raw components. This
+    /// is the single source of truth; each art style applies a small transform
+    /// to these tones, so a new style costs a few lines, not a new palette set.
+    private static func tones(_ kind: CardKind) -> (Tone, Tone, Tone) {
         switch kind {
         case .morning:
-            return ZonePalette(
-                face: dyn(UIColor(red: 0.902, green: 0.722, blue: 0.361, alpha: 1),
-                          UIColor(red: 0.478, green: 0.353, blue: 0.180, alpha: 1)),
-                deep: dyn(UIColor(red: 0.604, green: 0.459, blue: 0.161, alpha: 1),
-                          UIColor(red: 0.290, green: 0.208, blue: 0.102, alpha: 1)),
-                soft: dyn(UIColor(red: 0.965, green: 0.890, blue: 0.722, alpha: 1),
-                          UIColor(red: 0.235, green: 0.180, blue: 0.110, alpha: 1))
-            )
+            return (Tone(light:(0.902,0.722,0.361), dark:(0.478,0.353,0.180)),
+                    Tone(light:(0.604,0.459,0.161), dark:(0.290,0.208,0.102)),
+                    Tone(light:(0.965,0.890,0.722), dark:(0.235,0.180,0.110)))
         case .anchors:
-            return ZonePalette(
-                face: dyn(UIColor(red: 0.616, green: 0.711, blue: 0.604, alpha: 1),
-                          UIColor(red: 0.271, green: 0.376, blue: 0.286, alpha: 1)),
-                deep: dyn(UIColor(red: 0.329, green: 0.455, blue: 0.353, alpha: 1),
-                          UIColor(red: 0.157, green: 0.231, blue: 0.180, alpha: 1)),
-                soft: dyn(UIColor(red: 0.863, green: 0.906, blue: 0.851, alpha: 1),
-                          UIColor(red: 0.180, green: 0.239, blue: 0.196, alpha: 1))
-            )
+            return (Tone(light:(0.616,0.711,0.604), dark:(0.271,0.376,0.286)),
+                    Tone(light:(0.329,0.455,0.353), dark:(0.157,0.231,0.180)),
+                    Tone(light:(0.863,0.906,0.851), dark:(0.180,0.239,0.196)))
         case .focus:
-            return ZonePalette(
-                face: dyn(UIColor(red: 0.706, green: 0.604, blue: 0.796, alpha: 1),
-                          UIColor(red: 0.361, green: 0.282, blue: 0.502, alpha: 1)),
-                deep: dyn(UIColor(red: 0.431, green: 0.329, blue: 0.541, alpha: 1),
-                          UIColor(red: 0.208, green: 0.161, blue: 0.310, alpha: 1)),
-                soft: dyn(UIColor(red: 0.902, green: 0.867, blue: 0.941, alpha: 1),
-                          UIColor(red: 0.220, green: 0.184, blue: 0.271, alpha: 1))
-            )
+            return (Tone(light:(0.706,0.604,0.796), dark:(0.361,0.282,0.502)),
+                    Tone(light:(0.431,0.329,0.541), dark:(0.208,0.161,0.310)),
+                    Tone(light:(0.902,0.867,0.941), dark:(0.220,0.184,0.271)))
         case .communications:
-            return ZonePalette(
-                face: dyn(UIColor(red: 0.875, green: 0.663, blue: 0.635, alpha: 1),
-                          UIColor(red: 0.541, green: 0.345, blue: 0.345, alpha: 1)),
-                deep: dyn(UIColor(red: 0.604, green: 0.388, blue: 0.369, alpha: 1),
-                          UIColor(red: 0.333, green: 0.200, blue: 0.200, alpha: 1)),
-                soft: dyn(UIColor(red: 0.957, green: 0.871, blue: 0.855, alpha: 1),
-                          UIColor(red: 0.259, green: 0.180, blue: 0.180, alpha: 1))
-            )
+            return (Tone(light:(0.875,0.663,0.635), dark:(0.541,0.345,0.345)),
+                    Tone(light:(0.604,0.388,0.369), dark:(0.333,0.200,0.200)),
+                    Tone(light:(0.957,0.871,0.855), dark:(0.259,0.180,0.180)))
+        case .addiction:
+            return (Tone(light:(0.851,0.573,0.478), dark:(0.478,0.271,0.208)),
+                    Tone(light:(0.612,0.353,0.263), dark:(0.290,0.153,0.114)),
+                    Tone(light:(0.965,0.867,0.827), dark:(0.235,0.153,0.114)))
         case .study:
-            return ZonePalette(
-                face: dyn(UIColor(red: 0.624, green: 0.690, blue: 0.769, alpha: 1),
-                          UIColor(red: 0.290, green: 0.353, blue: 0.431, alpha: 1)),
-                deep: dyn(UIColor(red: 0.353, green: 0.431, blue: 0.525, alpha: 1),
-                          UIColor(red: 0.165, green: 0.204, blue: 0.251, alpha: 1)),
-                soft: dyn(UIColor(red: 0.871, green: 0.902, blue: 0.933, alpha: 1),
-                          UIColor(red: 0.180, green: 0.216, blue: 0.259, alpha: 1))
-            )
+            return (Tone(light:(0.624,0.690,0.769), dark:(0.290,0.353,0.431)),
+                    Tone(light:(0.353,0.431,0.525), dark:(0.165,0.204,0.251)),
+                    Tone(light:(0.871,0.902,0.933), dark:(0.180,0.216,0.259)))
         case .recreation:
-            return ZonePalette(
-                face: dyn(UIColor(red: 0.886, green: 0.690, blue: 0.541, alpha: 1),
-                          UIColor(red: 0.478, green: 0.333, blue: 0.224, alpha: 1)),
-                deep: dyn(UIColor(red: 0.635, green: 0.439, blue: 0.290, alpha: 1),
-                          UIColor(red: 0.275, green: 0.188, blue: 0.122, alpha: 1)),
-                soft: dyn(UIColor(red: 0.965, green: 0.886, blue: 0.824, alpha: 1),
-                          UIColor(red: 0.235, green: 0.176, blue: 0.125, alpha: 1))
-            )
+            return (Tone(light:(0.886,0.690,0.541), dark:(0.478,0.333,0.224)),
+                    Tone(light:(0.635,0.439,0.290), dark:(0.275,0.188,0.122)),
+                    Tone(light:(0.965,0.886,0.824), dark:(0.235,0.176,0.125)))
         case .housework:
-            return ZonePalette(
-                face: dyn(UIColor(red: 0.612, green: 0.749, blue: 0.682, alpha: 1),
-                          UIColor(red: 0.247, green: 0.361, blue: 0.314, alpha: 1)),
-                deep: dyn(UIColor(red: 0.333, green: 0.475, blue: 0.420, alpha: 1),
-                          UIColor(red: 0.141, green: 0.208, blue: 0.176, alpha: 1)),
-                soft: dyn(UIColor(red: 0.863, green: 0.922, blue: 0.890, alpha: 1),
-                          UIColor(red: 0.165, green: 0.220, blue: 0.196, alpha: 1))
-            )
+            return (Tone(light:(0.612,0.749,0.682), dark:(0.247,0.361,0.314)),
+                    Tone(light:(0.333,0.475,0.420), dark:(0.141,0.208,0.176)),
+                    Tone(light:(0.863,0.922,0.890), dark:(0.165,0.220,0.196)))
         case .freeTime:
+            return (Tone(light:(0.776,0.663,0.776), dark:(0.416,0.310,0.439)),
+                    Tone(light:(0.522,0.396,0.541), dark:(0.231,0.173,0.251)),
+                    Tone(light:(0.929,0.878,0.933), dark:(0.212,0.176,0.227)))
+        }
+    }
+
+    /// Build a zone palette for the selected art direction. Geometry, controls
+    /// and the 6pm flip are identical across all three — only these tones move.
+    static func zone(_ kind: CardKind, style: ComicArtStyle = .current) -> ZonePalette {
+        let (face, deep, soft) = tones(kind)
+        switch style {
+        case .riso:
+            return ZonePalette(face: face.color(), deep: deep.color(), soft: soft.color())
+        case .city:
+            // Dusk: sink the faces a little, cool the soft tones toward purple.
             return ZonePalette(
-                face: dyn(UIColor(red: 0.776, green: 0.663, blue: 0.776, alpha: 1),
-                          UIColor(red: 0.416, green: 0.310, blue: 0.439, alpha: 1)),
-                deep: dyn(UIColor(red: 0.522, green: 0.396, blue: 0.541, alpha: 1),
-                          UIColor(red: 0.231, green: 0.173, blue: 0.251, alpha: 1)),
-                soft: dyn(UIColor(red: 0.929, green: 0.878, blue: 0.933, alpha: 1),
-                          UIColor(red: 0.212, green: 0.176, blue: 0.227, alpha: 1))
+                face: face.blended(duskTone, 0.18).color(),
+                deep: deep.color(),
+                soft: soft.blended(duskTone, 0.24).color()
+            )
+        case .plush:
+            // Cloth book: lift faces toward their soft tone and warm soft toward rose.
+            return ZonePalette(
+                face: face.blended(soft, 0.38).color(),
+                deep: deep.color(),
+                soft: soft.blended(roseTone, 0.22).color()
+            )
+        case .supplement:
+            // Broadsheet: newsprint faces, ink offset carried by the deep tone.
+            return ZonePalette(
+                face: face.blended(paperTone, 0.24).color(),
+                deep: deep.color(),
+                soft: soft.blended(paperTone, 0.12).color()
+            )
+        case .dominoes:
+            // Dominoes: richer faces, one flat contour; still below 0.42 sat.
+            return ZonePalette(
+                face: face.blended(deep, 0.12).color(),
+                deep: deep.color(),
+                soft: soft.color()
+            )
+        case .almanac:
+            // Almanac: cool field-note faces, pencil-pink annotations.
+            return ZonePalette(
+                face: face.blended(paperTone, 0.34).color(),
+                deep: deep.blended(duskTone, 0.20).color(),
+                soft: soft.blended(roseTone, 0.16).color()
             )
         }
     }

@@ -18,11 +18,10 @@ final class CompendiumTests: XCTestCase {
 
     // MARK: Board
 
-    func testDefaultBoardLeavesTheFifthSlotOpen() {
+    func testDefaultBoardFillsAllFiveSlots() {
         let c = CompendiumSettings.default
-        XCTAssertEqual(c.board.slots, ["morning", "anchors", "focus", "communications"])
-        XCTAssertEqual(c.board.slots.count, 4)
-        XCTAssertTrue(c.board.slots.count < DayBoard.maxSlots)
+        XCTAssertEqual(c.board.slots, ["morning", "anchors", "focus", "communications", "addiction"])
+        XCTAssertEqual(c.board.slots.count, DayBoard.maxSlots)
         XCTAssertEqual(Set(c.board.deck), ["study", "recreation", "housework", "freeTime"])
         XCTAssertEqual(c.cards.count, CardKind.allCases.count)
     }
@@ -34,6 +33,58 @@ final class CompendiumTests: XCTestCase {
 
     func testMorningAndAnchorsAreTheOnlyEssentials() {
         XCTAssertEqual(CardKind.allCases.filter(\.isEssential), [.morning, .anchors])
+    }
+
+    func testCommunicationsDefaultsToTimer() {
+        XCTAssertEqual(card(.communications).progressMode, .timer)
+        XCTAssertEqual(card(.focus).progressMode, .timer)
+        XCTAssertEqual(card(.morning).progressMode, .tasks)
+        XCTAssertEqual(card(.freeTime).progressMode, .manual)
+        XCTAssertEqual(card(.addiction).progressMode, .bank)
+    }
+
+    func testBankCardDrainsAndRollsOver() {
+        let full = CompendiumEngine.progress(
+            for: card(.addiction), tasks: [], checks: [:], timer: nil,
+            bankedMinutes: 30, dailyAllowance: 30
+        )
+        XCTAssertEqual(full.remaining, 1, accuracy: 0.0001)
+        XCTAssertFalse(full.isComplete)
+
+        let spent = CompendiumEngine.progress(
+            for: card(.addiction), tasks: [], checks: [:], timer: nil,
+            bankedMinutes: 10, dailyAllowance: 30
+        )
+        XCTAssertEqual(spent.remaining, 1.0 / 3.0, accuracy: 0.0001)
+
+        // Rolled-over minutes can put a card above a full day; never over 1.
+        let rolled = CompendiumEngine.progress(
+            for: card(.addiction), tasks: [], checks: [:], timer: nil,
+            bankedMinutes: 75, dailyAllowance: 30
+        )
+        XCTAssertEqual(rolled.remaining, 1, accuracy: 0.0001)
+
+        let empty = CompendiumEngine.progress(
+            for: card(.addiction), tasks: [], checks: [:], timer: nil,
+            bankedMinutes: 0, dailyAllowance: 30
+        )
+        XCTAssertTrue(empty.isComplete)
+    }
+
+    func testAnyCardCanSwitchBetweenTimerAndTasks() throws {
+        var state = AppState()
+        let c = state.settings.compendium ?? .default
+        XCTAssertEqual(c.card("communications")?.progressMode, .timer)
+
+        // Decode a state where Communications was switched back to tasks.
+        let json = """
+        { "settings": { "compendium": { "cards": [
+          { "id": "communications", "kind": "communications", "progressMode": "tasks" }
+        ], "board": { "slots": ["communications"], "deck": [] } } }, "days": {} }
+        """
+        let decoded = try JSONDecoder().decode(AppState.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.settings.compendium?.card("communications")?.progressMode, .tasks)
+        XCTAssertEqual(decoded.settings.compendium?.board.slots, ["communications"])
     }
 
     // MARK: Progress

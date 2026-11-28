@@ -33,7 +33,9 @@ struct ZoneView: View {
                         if card.kind == .morning {
                             wakeCard
                         }
-                        if card.progressMode == .timer {
+                        if card.kind == .addiction {
+                            TimeBankPanel(card: card, palette: palette)
+                        } else if card.progressMode == .timer {
                             ZoneTimerPanel(card: card, palette: palette)
                         }
                         if card.progressMode != .timer || !tasks.isEmpty {
@@ -336,6 +338,75 @@ struct WaveShape: Shape {
         path.addLine(to: CGPoint(x: 0, y: rect.height))
         path.closeSubpath()
         return path
+    }
+}
+
+// MARK: - Time bank panel
+
+/// The gentle daily allowance that rolls over. This is the Time page moved
+/// onto the Home card: 30 minutes to begin with, unused minutes carried over.
+struct TimeBankPanel: View {
+    @EnvironmentObject var store: AppStore
+    let card: DayCard
+    let palette: ZonePalette
+
+    private var ct: CozyTimerState { store.state.settings.cozyTimer ?? CozyTimerState() }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = store.cozyRemaining(now: context.date)
+            let running = ct.active
+            VStack(spacing: 14) {
+                Text(clock(remaining))
+                    .font(.system(size: 46, weight: .light, design: .serif))
+                    .monospacedDigit()
+                    .foregroundStyle(BotComic.ink)
+                    .accessibilityLabel("\(Int(remaining)) minutes left")
+
+                ComicKicker(
+                    text: running ? "being used" : "available",
+                    color: BotComic.inkSoft
+                )
+
+                Text("\(Int(ct.bankedMinutes)) minutes in your allowance. Unused minutes roll over — no cap, no score.")
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ComicButton(
+                    running ? "Pause" : "Begin",
+                    systemImage: running ? "pause.fill" : "play.fill",
+                    face: palette.soft
+                ) {
+                    if running {
+                        store.stopCozy(finished: false)
+                    } else {
+                        store.startCozy()
+                    }
+                    Haptics.gentle()
+                }
+
+                if ct.bankedMinutes > 0 && !running {
+                    Button("Use it all") {
+                        store.stopCozy(finished: true)
+                        Haptics.gentle()
+                    }
+                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .foregroundStyle(BotComic.inkSoft)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(18)
+            .comicPanel(face: BotComic.paperHi)
+            .comicSpacing()
+            .onAppear { store.creditCozy() }
+        }
+    }
+
+    private func clock(_ minutes: Double) -> String {
+        let total = Int(max(0, minutes) * 60)
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 }
 

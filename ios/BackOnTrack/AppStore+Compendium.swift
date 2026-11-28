@@ -18,11 +18,14 @@ extension AppStore {
     }
 
     func progress(for card: DayCard, now: Date = Date()) -> CardProgress {
-        CompendiumEngine.progress(
+        let ct = state.settings.cozyTimer ?? CozyTimerState()
+        return CompendiumEngine.progress(
             for: card,
             tasks: zoneTasks(for: card),
             checks: state.days[todayKey()]?.checks ?? [:],
             timer: compendium.timers[card.id],
+            bankedMinutes: ct.bankedMinutes,
+            dailyAllowance: ct.dailyMinutes,
             now: now
         )
     }
@@ -79,6 +82,14 @@ extension AppStore {
 
     func setSinkCompleted(_ on: Bool) {
         updateCompendium { $0.board.sinkCompleted = on }
+    }
+
+    /// Art direction is a local preference, not synced data: a trial never
+    /// rewrites the day record or another device's look.
+    func setComicArtStyle(_ style: ComicArtStyle) {
+        guard ComicArtStyle.current != style else { return }
+        ComicArtStyle.current = style
+        objectWillChange.send()
     }
 
     func resetBoard() {
@@ -240,6 +251,15 @@ extension AppStore {
         updateCompendium { c in
             guard let idx = c.cards.firstIndex(where: { $0.id == id }) else { return }
             c.cards[idx].title = value
+        }
+    }
+
+    /// Any card can be switched between a checklist and a timer. The stored
+    /// tasks are kept when switching, so nothing is lost either way.
+    func setCardProgressMode(_ id: String, mode: ProgressMode) {
+        updateCompendium { c in
+            guard let idx = c.cards.firstIndex(where: { $0.id == id }) else { return }
+            c.cards[idx].progressMode = mode
         }
     }
 

@@ -77,11 +77,19 @@ struct CompendiumSettingsView: View {
                 Text(card.title)
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundStyle(BotComic.ink)
-                if card.kind.isEssential {
-                    Text("essential")
-                        .font(.system(.caption2, design: .rounded))
-                        .foregroundStyle(BotComic.inkFaint)
+                Picker("", selection: Binding(
+                    get: { card.progressMode },
+                    set: { store.setCardProgressMode(card.id, mode: $0) }
+                )) {
+                    Text("checklist").tag(ProgressMode.tasks)
+                    Text("timer").tag(ProgressMode.timer)
+                    Text("one tap").tag(ProgressMode.manual)
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .tint(BotComic.ink)
+                .frame(width: 200)
+                .accessibilityLabel("\(card.title) progress type")
             }
 
             Spacer(minLength: 6)
@@ -161,6 +169,10 @@ struct CompendiumSettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             ComicKicker(text: "Feel", color: BotComic.ink)
 
+            artDirectionSection
+
+            Divider().overlay(BotComic.rule)
+
             Toggle(isOn: Binding(
                 get: { store.compendium.board.sinkCompleted },
                 set: { store.setSinkCompleted($0) }
@@ -217,6 +229,44 @@ struct CompendiumSettingsView: View {
         .padding(16)
         .comicPanel()
         .comicSpacing()
+    }
+
+    // MARK: Art direction
+
+    private var artDirectionSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Art direction")
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(BotComic.ink)
+                Text("A trial changes the colours and small marks only. Nothing moves, and your day stays exactly where it was.")
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            ForEach(["Art packs", "Linework"], id: \.self) { family in
+                VStack(alignment: .leading, spacing: 4) {
+                    ComicKicker(text: family, color: BotComic.inkFaint)
+                    Picker(family, selection: Binding(
+                        get: { ComicArtStyle.current },
+                        set: { store.setComicArtStyle($0) }
+                    )) {
+                        ForEach(ComicArtStyle.allCases.filter { $0.family == family }) { style in
+                            Text(style.label).tag(style)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(BotComic.ink)
+                    .accessibilityLabel("Art direction, \(family.lowercased())")
+
+                    Text(ComicArtStyle.current.note)
+                        .font(.system(.caption2, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 
     // MARK: Reset

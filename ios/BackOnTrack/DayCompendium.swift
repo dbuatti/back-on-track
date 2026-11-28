@@ -7,6 +7,7 @@ enum CardKind: String, Codable, CaseIterable, Hashable, Identifiable {
     case anchors
     case focus
     case communications
+    case addiction
     case study
     case recreation
     case housework
@@ -24,6 +25,7 @@ enum CardKind: String, Codable, CaseIterable, Hashable, Identifiable {
         case .anchors: return "Daily anchors"
         case .focus: return "Focus"
         case .communications: return "Communications"
+        case .addiction: return "Time"
         case .study: return "Study"
         case .recreation: return "Recreation"
         case .housework: return "Housework"
@@ -37,6 +39,7 @@ enum CardKind: String, Codable, CaseIterable, Hashable, Identifiable {
         case .anchors: return "leaf"
         case .focus: return "target"
         case .communications: return "bubble.left.and.bubble.right"
+        case .addiction: return "hourglass"
         case .study: return "book.closed"
         case .recreation: return "puzzlepiece"
         case .housework: return "house"
@@ -46,7 +49,8 @@ enum CardKind: String, Codable, CaseIterable, Hashable, Identifiable {
 
     var defaultProgress: ProgressMode {
         switch self {
-        case .focus: return .timer
+        case .focus, .communications: return .timer
+        case .addiction: return .bank
         case .freeTime: return .manual
         default: return .tasks
         }
@@ -59,6 +63,7 @@ enum CardKind: String, Codable, CaseIterable, Hashable, Identifiable {
         case .anchors: return "What keeps the day steady."
         case .focus: return "One stretch on the thing that matters."
         case .communications: return "People, messages, a reply or two."
+        case .addiction: return "Your gentle allowance. Unused time rolls over."
         case .study: return "A little learning, if there's room."
         case .recreation: return "Something for the fun of it."
         case .housework: return "A corner of the place."
@@ -71,6 +76,8 @@ enum ProgressMode: String, Codable, Hashable {
     case tasks
     case timer
     case manual
+    /// The daily allowance that rolls over — backed by the Time bank.
+    case bank
 }
 
 struct DayCard: Codable, Identifiable, Hashable {
@@ -228,7 +235,7 @@ struct CompendiumSettings: Codable, Hashable {
     /// Morning, Anchors, Focus and Communications on the board; the rest wait
     /// in the deck. The fifth slot is left open on purpose.
     static let `default`: CompendiumSettings = {
-        let onBoard: [CardKind] = [.morning, .anchors, .focus, .communications]
+        let onBoard: [CardKind] = [.morning, .anchors, .focus, .communications, .addiction]
         let cards = CardKind.allCases.map { kind in
             DayCard(kind: kind, enabled: onBoard.contains(kind))
         }
@@ -271,6 +278,8 @@ enum CompendiumEngine {
         tasks: [ListItem],
         checks: [String: Bool],
         timer: ZoneTimer?,
+        bankedMinutes: Double? = nil,
+        dailyAllowance: Double? = nil,
         now: Date = Date()
     ) -> CardProgress {
         switch card.progressMode {
@@ -291,6 +300,14 @@ enum CompendiumEngine {
         case .manual:
             let done = timer?.done ?? false
             return CardProgress(total: 0, done: done ? 1 : 0, remaining: done ? 0 : 1, isEmpty: false, isComplete: done)
+
+        case .bank:
+            // The card's colour is the available allowance. A fresh 30-minute
+            // day is full; spending drains it; unused minutes roll over.
+            let available = bankedMinutes ?? 30
+            let daily = max(1, dailyAllowance ?? 30)
+            let remaining = min(1, max(0, available / daily))
+            return CardProgress(total: Int(daily), done: 0, remaining: remaining, isEmpty: false, isComplete: available <= 0.001)
         }
     }
 
