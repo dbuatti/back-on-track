@@ -25,6 +25,9 @@ struct ComicPanel: ViewModifier {
     var stroke: CGFloat
     /// Settled panels sit flat: no offset shadow, an inset face.
     var settled: Bool
+    /// Bare draws only the ink offset + stroke, no face fill. Used when the
+    /// content supplies its own fill (e.g. the card is the progress bar).
+    var bare: Bool
 
     func body(content: Content) -> some View {
         content
@@ -36,7 +39,9 @@ struct ComicPanel: ViewModifier {
                             shape.fill(BotComic.ink)
                                 .offset(x: inkX, y: inkY)
                         }
-                        shape.fill(face)
+                        if !bare {
+                            shape.fill(face)
+                        }
                         shape.stroke(BotComic.ink, lineWidth: stroke)
                         TopLeftKeyline(radius: radius)
                             .stroke(BotComic.keyline, lineWidth: keyline)
@@ -56,7 +61,8 @@ extension View {
         inkY: CGFloat = 6,
         keyline: CGFloat = 3,
         stroke: CGFloat = 2.5,
-        settled: Bool = false
+        settled: Bool = false,
+        bare: Bool = false
     ) -> some View {
         modifier(ComicPanel(
             face: face,
@@ -65,7 +71,8 @@ extension View {
             inkY: inkY,
             keyline: keyline,
             stroke: stroke,
-            settled: settled
+            settled: settled,
+            bare: bare
         ))
     }
 

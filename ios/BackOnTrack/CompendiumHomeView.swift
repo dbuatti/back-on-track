@@ -232,27 +232,50 @@ struct ZoneCardView: View {
 
     var body: some View {
         Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 2) {
                         ComicKicker(text: card.title, color: BotComic.ink.opacity(0.78))
                         Text(card.kind.blurb)
                             .font(.system(.caption, design: .rounded))
                             .foregroundStyle(BotComic.ink.opacity(0.72))
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
                     }
                     Spacer(minLength: 2)
                     Image(systemName: card.kind.systemImage)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(BotComic.ink.opacity(0.8))
                 }
-                Spacer(minLength: 6)
-                DrainBar(remaining: progress.remaining, complete: complete)
+                Spacer(minLength: 0)
             }
             .padding(13)
-            .frame(maxWidth: .infinity, minHeight: 122, alignment: .leading)
-            .comicPanel(face: complete ? BotComic.settled : palette.face, settled: complete)
+            .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
+            .background {
+                // The whole card is the bar: its face is the remaining colour,
+                // and the drained part is covered by the settled grey.
+                GeometryReader { geo in
+                    let remaining = min(1, max(0, progress.remaining))
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(BotComic.settled)
+                        Rectangle()
+                            .fill(complete ? BotComic.settled : palette.face)
+                            .frame(width: geo.size.width * remaining)
+                        if !complete && remaining < 0.999 {
+                            Rectangle()
+                                .fill(BotComic.ink.opacity(0.45))
+                                .frame(width: 2)
+                                .offset(x: geo.size.width * remaining - 1)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+            .comicPanel(face: .clear, settled: complete, bare: true)
+            .overlay(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .stroke(BotComic.ink, lineWidth: 2.5)
+                    .allowsHitTesting(false)
+            )
             .comicSpacing()
         }
         .buttonStyle(.borderless)
