@@ -184,20 +184,22 @@ struct CompendiumHomeView: View {
                                 DeckCardView(
                                     card: card,
                                     expanded: expandedDeckCard == card.id,
-                                    width: cardWidth
-                                ) {
-                                    if expandedDeckCard == card.id {
+                                    width: expandedDeckCard == card.id
+                                        ? cardWidth * 0.68
+                                        : cardWidth,
+                                    onExpand: {
+                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+                                            expandedDeckCard = expandedDeckCard == card.id ? nil : card.id
+                                        }
+                                        Haptics.gentle()
+                                    },
+                                    onPlace: {
                                         store.placeCard(card.id, at: store.compendium.board.slots.count)
                                         expandedDeckCard = nil
                                         Haptics.gentle()
                                         whisper.show("in.")
-                                    } else {
-                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                                            expandedDeckCard = card.id
-                                        }
-                                        Haptics.gentle()
                                     }
-                                }
+                                )
                                 .zIndex(expandedDeckCard == card.id ? 200 : 0)
                             }
                         }
@@ -257,6 +259,7 @@ struct FloatingCard: View {
         .shadow(color: BotComic.ink.opacity(0.28), radius: 18, x: 0, y: 10)
         .rotationEffect(.degrees(-3))
         .opacity(0.95)
+        .accessibilityIdentifier("floating-card-\(card.id)")
         .allowsHitTesting(true)
     }
 }
@@ -337,6 +340,7 @@ struct ZoneCardView: View {
         .buttonStyle(.borderless)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("board-card-\(card.id)")
     }
 
     private var accessibilityText: String {
@@ -375,7 +379,8 @@ struct DeckCardView: View {
     let card: DayCard
     let expanded: Bool
     let width: CGFloat
-    let onTap: () -> Void
+    let onExpand: () -> Void
+    let onPlace: () -> Void
 
     private var palette: ZonePalette { BotComic.zone(card.kind) }
 
@@ -386,7 +391,6 @@ struct DeckCardView: View {
                     .font(.system(size: 24, weight: .light))
                     .foregroundStyle(BotComic.ink.opacity(0.85))
                     .frame(width: 30, alignment: .leading)
-                // Allowed to run past the edge and be cut off — that is the look.
                 Text(card.title.uppercased())
                     .font(BotComic.kickerFont)
                     .tracking(1.6)
@@ -402,7 +406,7 @@ struct DeckCardView: View {
                     .foregroundStyle(BotComic.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                ComicButton("Bring it into the day", systemImage: "plus", face: palette.soft, action: onTap)
+                ComicButton("Bring it into the day", systemImage: "plus", face: palette.soft, action: onPlace)
             }
         }
         .padding(16)
@@ -411,9 +415,10 @@ struct DeckCardView: View {
         .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
         .comicSpacing(7)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
+        .onTapGesture(perform: onExpand)
         .zIndex(expanded ? 200 : 0)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(expanded ? "\(card.title). Bring it into the day." : "\(card.title) card. Tap to expand.")
     }
 }

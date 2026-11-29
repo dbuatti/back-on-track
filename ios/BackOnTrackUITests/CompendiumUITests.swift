@@ -56,6 +56,37 @@ final class CompendiumUITests: XCTestCase {
         app.buttons["Back to the day"].tap()
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
     }
+    func testDeckCardExpandsAndSwitches() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
+        let study = app.buttons["Recreation card. Tap to expand."]
+        let recreation = app.buttons["Housework card. Tap to expand."]
+        XCTAssertTrue(study.waitForExistence(timeout: 8))
+        XCTAssertTrue(recreation.waitForExistence(timeout: 8))
+
+        study.tap()
+        XCTAssertTrue(app.buttons["Recreation. Bring it into the day."].waitForExistence(timeout: 5))
+
+        // The expanded card's one action brings it onto the board. After that
+        // the next card in the fan becomes reachable.
+        app.buttons["Recreation. Bring it into the day."].tap()
+        XCTAssertTrue(recreation.waitForExistence(timeout: 5))
+        recreation.tap()
+        XCTAssertTrue(app.buttons["Housework. Bring it into the day."].waitForExistence(timeout: 5))
+    }
+
+    func testLongPressLiftsBoardCard() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
+
+        let morning = app.descendants(matching: .any)["board-card-morning"]
+        XCTAssertTrue(morning.waitForExistence(timeout: 8))
+
+        // A long press lifts the card out of the stack.
+        morning.press(forDuration: 0.6)
+        XCTAssertTrue(app.descendants(matching: .any)["floating-card-morning"].waitForExistence(timeout: 5))
+        XCTAssertFalse(morning.exists)
+    }
 }
 
 extension XCUIApplication {
