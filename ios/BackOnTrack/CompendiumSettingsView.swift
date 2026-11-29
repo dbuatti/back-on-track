@@ -67,47 +67,79 @@ struct CompendiumSettingsView: View {
     }
 
     private func boardRow(_ card: DayCard, index: Int) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: card.kind.systemImage)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(BotComic.ink.opacity(0.8))
-                .frame(width: 22)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: card.kind.systemImage)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(BotComic.ink.opacity(0.8))
+                    .frame(width: 22)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(card.title)
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(BotComic.ink)
-                Picker("", selection: Binding(
-                    get: { card.progressMode },
-                    set: { store.setCardProgressMode(card.id, mode: $0) }
-                )) {
-                    Text("checklist").tag(ProgressMode.tasks)
-                    Text("timer").tag(ProgressMode.timer)
-                    Text("one tap").tag(ProgressMode.manual)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(card.title)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Picker("", selection: Binding(
+                        get: { card.progressMode },
+                        set: { store.setCardProgressMode(card.id, mode: $0) }
+                    )) {
+                        Text("checklist").tag(ProgressMode.tasks)
+                        Text("timer").tag(ProgressMode.timer)
+                        Text("one tap").tag(ProgressMode.manual)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .tint(BotComic.ink)
+                    .frame(width: 200)
+                    .accessibilityLabel("\(card.title) progress type")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .tint(BotComic.ink)
-                .frame(width: 200)
-                .accessibilityLabel("\(card.title) progress type")
+
+                Spacer(minLength: 6)
+
+                Menu {
+                    Button("Move up") { store.moveSlot(from: index, to: max(0, index - 1)) }
+                        .disabled(index == 0)
+                    Button("Move down") { store.moveSlot(from: index, to: min(boardCards.count - 1, index + 1)) }
+                        .disabled(index == boardCards.count - 1)
+                    Divider()
+                    Button("Put in the deck") { store.moveCardToDeck(card.id) }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.title3)
+                        .foregroundStyle(BotComic.inkSoft)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("\(card.title) options")
             }
 
-            Spacer(minLength: 6)
-
-            Menu {
-                Button("Move up") { store.moveSlot(from: index, to: max(0, index - 1)) }
-                    .disabled(index == 0)
-                Button("Move down") { store.moveSlot(from: index, to: min(boardCards.count - 1, index + 1)) }
-                    .disabled(index == boardCards.count - 1)
-                Divider()
-                Button("Put in the deck") { store.moveCardToDeck(card.id) }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.title3)
-                    .foregroundStyle(BotComic.inkSoft)
-                    .frame(width: 44, height: 44)
+            // Timer cards get their own stretch length. The Time card's bank
+            // is a daily allowance, not a timer, so it never shows here.
+            if card.progressMode == .timer {
+                HStack(spacing: 8) {
+                    Text("Stretch")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                    Spacer(minLength: 4)
+                    ForEach([15, 25, 45, 90], id: \.self) { minutes in
+                        Button("\(minutes)") {
+                            store.setTimerLength(card, minutes: Double(minutes))
+                            Haptics.gentle()
+                        }
+                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                        .foregroundStyle(
+                            Int((store.timer(for: card.id)?.plannedSeconds ?? card.plannedMinutes * 60) / 60) == minutes
+                            ? BotComic.paperHi : BotComic.inkSoft
+                        )
+                        .frame(width: 38, height: 30)
+                        .background {
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(Int((store.timer(for: card.id)?.plannedSeconds ?? card.plannedMinutes * 60) / 60) == minutes
+                                      ? BotComic.ink : BotComic.paperLo)
+                        }
+                        .accessibilityLabel("\(minutes) minutes")
+                    }
+                }
+                .padding(.leading, 34)
             }
-            .accessibilityLabel("\(card.title) options")
         }
     }
 
@@ -249,7 +281,7 @@ struct CompendiumSettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ComicKicker(text: family, color: BotComic.inkFaint)
                     Picker(family, selection: Binding(
-                        get: { ComicArtStyle.current },
+                        get: { ComicArtStyle.selected(for: family) },
                         set: { store.setComicArtStyle($0) }
                     )) {
                         ForEach(ComicArtStyle.allCases.filter { $0.family == family }) { style in

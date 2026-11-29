@@ -150,6 +150,26 @@ enum ComicArtStyle: String, Codable, CaseIterable, Identifiable {
             UserDefaults.standard.set(newValue.rawValue, forKey: storeKey)
         }
     }
+
+    /// Each family keeps its own remembered choice. `current` remains the
+    /// single style actually applied to the UI.
+    static func key(for family: String) -> String {
+        family == "Linework" ? "bot.comicLinework" : "bot.comicArtPack"
+    }
+
+    static func selected(for family: String) -> ComicArtStyle {
+        let defaults = UserDefaults.standard
+        if let raw = defaults.string(forKey: key(for: family)),
+           let style = ComicArtStyle(rawValue: raw), style.family == family {
+            return style
+        }
+        return family == "Linework" ? .supplement : .riso
+    }
+
+    static func select(_ style: ComicArtStyle) {
+        UserDefaults.standard.set(style.rawValue, forKey: key(for: style.family))
+        current = style
+    }
 }
 
 /// A zone's three tones. Stored as adaptive Colours; the style variants are

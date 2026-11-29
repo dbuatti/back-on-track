@@ -28,6 +28,9 @@ struct ComicPanel: ViewModifier {
     /// Bare draws only the ink offset + stroke, no face fill. Used when the
     /// content supplies its own fill (e.g. the card is the progress bar).
     var bare: Bool
+    /// Flat drops both the offset ink and the white keyline, leaving only a
+    /// quiet outline. Used for panels inside a full-screen zone.
+    var flat: Bool
 
     func body(content: Content) -> some View {
         content
@@ -35,17 +38,19 @@ struct ComicPanel: ViewModifier {
                 GeometryReader { _ in
                     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
                     ZStack {
-                        if !settled {
+                        if !settled && !flat {
                             shape.fill(BotComic.ink)
                                 .offset(x: inkX, y: inkY)
                         }
                         if !bare {
                             shape.fill(face)
                         }
-                        shape.stroke(BotComic.ink, lineWidth: stroke)
-                        TopLeftKeyline(radius: radius)
-                            .stroke(BotComic.keyline, lineWidth: keyline)
-                            .padding(stroke / 2)
+                        shape.stroke(BotComic.ink, lineWidth: flat ? 1.5 : stroke)
+                        if !flat {
+                            TopLeftKeyline(radius: radius)
+                                .stroke(BotComic.keyline, lineWidth: keyline)
+                                .padding(stroke / 2)
+                        }
                     }
                     .allowsHitTesting(false)
                 }
@@ -62,7 +67,8 @@ extension View {
         keyline: CGFloat = 3,
         stroke: CGFloat = 2.5,
         settled: Bool = false,
-        bare: Bool = false
+        bare: Bool = false,
+        flat: Bool = false
     ) -> some View {
         modifier(ComicPanel(
             face: face,
@@ -72,7 +78,8 @@ extension View {
             keyline: keyline,
             stroke: stroke,
             settled: settled,
-            bare: bare
+            bare: bare,
+            flat: flat
         ))
     }
 

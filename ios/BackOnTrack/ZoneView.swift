@@ -28,8 +28,7 @@ struct ZoneView: View {
 
             VStack(spacing: 0) {
                 header
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                ScrollView {                    VStack(alignment: .leading, spacing: 16) {
                         if card.kind == .morning {
                             wakeCard
                         }
@@ -49,6 +48,17 @@ struct ZoneView: View {
                 footer
             }
         }
+        .gesture(
+            DragGesture(minimumDistance: 80)
+                .onEnded { value in
+                    let horizontal = value.translation.width
+                    let vertical = value.translation.height
+                    if horizontal < -110 && abs(horizontal) > abs(vertical) * 1.6 {
+                        dismiss()
+                    }
+                },
+            including: .gesture
+        )
         .alert("Add a small thing", isPresented: $adding) {
             TextField("Thing", text: $newTask)
             TextField("Smallest version (optional)", text: $newSmall)
@@ -175,7 +185,7 @@ struct ZoneView: View {
             }
         }
         .padding(14)
-        .comicPanel(face: BotComic.paperHi)
+        .comicPanel(face: BotComic.paperHi, flat: true)
         .comicSpacing()
     }
 
@@ -216,7 +226,7 @@ struct ZoneView: View {
             }
         }
         .padding(.vertical, 4)
-        .comicPanel(face: BotComic.paperHi)
+        .comicPanel(face: BotComic.paperHi, flat: true)
         .comicSpacing()
     }
 
@@ -269,12 +279,14 @@ struct ZoneView: View {
     }
 
     private var quietLine: some View {
-        Text(progress.isComplete
-             ? "That's enough here. Nothing else is expected."
-             : "Nothing has to be finished.")
-            .font(.system(.caption, design: .rounded))
-            .foregroundStyle(BotComic.ink.opacity(0.62))
-            .frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            if progress.isComplete {
+                Text("That's enough here.")
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(BotComic.ink.opacity(0.62))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 
     // MARK: Footer
@@ -398,7 +410,7 @@ struct TimeBankPanel: View {
             }
             .frame(maxWidth: .infinity)
             .padding(18)
-            .comicPanel(face: BotComic.paperHi)
+            .comicPanel(face: BotComic.paperHi, flat: true)
             .comicSpacing()
             .onAppear { store.creditCozy() }
         }
@@ -466,7 +478,7 @@ struct ZoneTimerPanel: View {
             }
             .frame(maxWidth: .infinity)
             .padding(18)
-            .comicPanel(face: BotComic.paperHi)
+            .comicPanel(face: BotComic.paperHi, flat: true)
             .comicSpacing()
         }
     }

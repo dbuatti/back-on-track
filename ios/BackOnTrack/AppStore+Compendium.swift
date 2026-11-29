@@ -85,10 +85,11 @@ extension AppStore {
     }
 
     /// Art direction is a local preference, not synced data: a trial never
-    /// rewrites the day record or another device's look.
+    /// rewrites the day record or another device's look. Each family keeps its
+    /// own selection so both menus always show a real choice.
     func setComicArtStyle(_ style: ComicArtStyle) {
         guard ComicArtStyle.current != style else { return }
-        ComicArtStyle.current = style
+        ComicArtStyle.select(style)
         objectWillChange.send()
     }
 

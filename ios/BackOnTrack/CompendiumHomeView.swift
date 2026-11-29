@@ -6,6 +6,7 @@ struct CompendiumHomeView: View {
 
     @State private var showSettings = false
     @State private var zoneCardID = ""
+    @State private var expandedDeckCard: String?
 
     private var cards: [DayCard] { store.displayOrder() }
 
@@ -18,7 +19,6 @@ struct CompendiumHomeView: View {
                     deck
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 6)
                 .padding(.bottom, 96)
             }
             .background(BotComic.paper.ignoresSafeArea())
@@ -63,7 +63,7 @@ struct CompendiumHomeView: View {
                     .foregroundStyle(BotComic.inkFaint)
             }
         }
-        .padding(.top, 8)
+        .padding(.top, 0)
     }
 
     // MARK: Board
@@ -119,22 +119,38 @@ struct CompendiumHomeView: View {
                 Text("Tap one to bring it in. Nothing is locked.")
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: -42) {
-                        ForEach(Array(store.compendium.deckCards.enumerated()), id: \.element.id) { index, card in
-                            DeckCardView(card: card) {
-                                store.placeCard(card.id, at: store.compendium.board.slots.count)
-                                Haptics.gentle()
-                                whisper.show("in.")
+                // Cards fill the full width of the deck; only the top third is
+                // visible, like a real deck seen from above. Tap to lift one.
+                GeometryReader { geo in
+                    let cardWidth = geo.size.width - 24
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            ForEach(store.compendium.deckCards) { card in
+                                DeckCardView(
+                                    card: card,
+                                    expanded: expandedDeckCard == card.id,
+                                    width: cardWidth
+                                ) {
+                                    if expandedDeckCard == card.id {
+                                        store.placeCard(card.id, at: store.compendium.board.slots.count)
+                                        expandedDeckCard = nil
+                                        Haptics.gentle()
+                                        whisper.show("in.")
+                                    } else {
+                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+                                            expandedDeckCard = card.id
+                                        }
+                                        Haptics.gentle()
+                                    }
+                                }
                             }
-                            .zIndex(Double(store.compendium.deckCards.count - index))
                         }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 8)
                     }
-                    .padding(.leading, 4)
-                    .padding(.trailing, 52)
-                    .padding(.bottom, 10)
+                    .scrollClipDisabled()
                 }
-                .scrollClipDisabled()
+                .frame(height: expandedDeckCard == nil ? 86 : 268)
             }
         }
         .padding(.top, 4)
@@ -270,44 +286,45 @@ struct DrainBar: View {
 
 struct DeckCardView: View {
     let card: DayCard
-    let onPlace: () -> Void
-
-    @State private var expanded = false
+    let expanded: Bool
+    let width: CGFloat
+    let onTap: () -> Void
 
     private var palette: ZonePalette { BotComic.zone(card.kind) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // The icon sits in the strip that stays visible when fanned.
-            Image(systemName: card.kind.systemImage)
-                .font(.system(size: 30, weight: .light))
-                .foregroundStyle(BotComic.ink.opacity(0.8))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: card.kind.systemImage)
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundStyle(BotComic.ink.opacity(0.85))
+                    .frame(width: 30, alignment: .leading)
+                // Allowed to run past the edge and be cut off — that is the look.
+                Text(card.title.uppercased())
+                    .font(BotComic.kickerFont)
+                    .tracking(1.6)
+                    .foregroundStyle(BotComic.ink.opacity(0.85))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+            }
 
             if expanded {
-                ComicKicker(text: card.title, color: BotComic.ink.opacity(0.78))
                 Text(card.kind.blurb)
-                    .font(.system(.caption2, design: .rounded))
+                    .font(.system(.subheadline, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .padding(.bottom, 4)
-
-                ComicButton("Bring it in", systemImage: "plus", face: palette.soft, action: onPlace)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                ComicButton("Bring it into the day", systemImage: "plus", face: palette.soft, action: onTap)
             }
         }
-        .padding(12)
-        .frame(width: expanded ? 196 : 162, height: expanded ? 264 : 216, alignment: .center)
+        .padding(16)
+        .frame(width: width, height: expanded ? 250 : 104, alignment: .top)
+        .clipped()
         .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
         .comicSpacing(7)
         .contentShape(Rectangle())
-        .onTapGesture {
-            if expanded {
-                expanded = false
-            } else {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { expanded = true }
-            }
-        }
+        .onTapGesture(perform: onTap)
         .zIndex(expanded ? 200 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(expanded ? "\(card.title). Bring it into the day." : "\(card.title) card. Tap to expand.")
