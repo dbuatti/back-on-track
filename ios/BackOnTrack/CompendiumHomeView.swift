@@ -9,10 +9,17 @@ struct CompendiumHomeView: View {
     @State private var expandedDeckCard: String?
     @State private var showQuestionnaire = false
     @State private var dragging: DragState?
-    @State private var dragOffset: CGSize = .zero
-    @State private var deckDropZoneY: CGFloat = .infinity
-    @State private var holdRegistered = false
+    @State private var dragLocation: CGPoint = .zero
+    @State private var dragVelocity: CGSize = .zero
+    @State private var cardFrames: [String: CGRect] = [:]
+    @State private var deckFrame: CGRect = .zero
+    @State private var deckHighlighted = false
+    @State private var enteredDeck = false
+    @State private var armingTask: Task<Void, Never>?
+    @State private var shakeCardID: String?
     @State private var previewCard: DayCard?
+    @State private var previewSpin: Double = 0
+    @Namespace private var cardSpace
 
     private struct DragState: Identifiable {
         let cardID: String
@@ -33,6 +40,7 @@ struct CompendiumHomeView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, -8)
                 .padding(.bottom, 96)
+                .onPreferenceChange(CardFrameKey.self) { cardFrames = $0 }
             }
             .background(BotComic.paper.ignoresSafeArea())
             .sheet(isPresented: Binding(
@@ -61,26 +69,46 @@ struct CompendiumHomeView: View {
         }
         .overlay {
             if let card = previewCard {
-                CardPreview(card: card, onPlace: {
-                    store.placeCard(card.id, at: store.compendium.board.slots.count)
-                    expandedDeckCard = nil
-                    previewCard = nil
-                    Haptics.gentle()
-                    whisper.show("in.")
+                CardPreview(card: card, namespace: cardSpace, spin: $previewSpin, onPlace: {
+                    withAnimation(.easeIn(duration: 0.22)) { previewSpin = 360 }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 180_000_000)
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                            store.placeCard(card.id, at: store.compendium.board.slots.count)
+                            expandedDeckCard = nil
+                            previewCard = nil
+                            previewSpin = 0
+                        }
+                        Haptics.gentle()
+                        whisper.show("in.")
+                    }
                 }, onCancel: {
-                    previewCard = nil
+                    withAnimation(.easeIn(duration: 0.22)) { previewSpin = 360 }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 180_000_000)
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                            previewCard = nil
+                            previewSpin = 0
+                        }
+                        Haptics.tap()
+                    }
                 })
                 .transition(.opacity)
+                .zIndex(400)
             }
         }
-        .overlay(alignment: .top) {
-            if let drag = dragging {
-                FloatingCard(card: drag.card)
-                    .offset(x: dragOffset.width, y: dragOffset.height)
-                    .transition(.scale.combined(with: .opacity))
-                    .zIndex(300)
-                    .allowsHitTesting(false)
+        .overlay {
+            GeometryReader { geo in
+                if let drag = dragging {
+                    FloatingCard(card: drag.card, velocity: dragVelocity)
+                        .position(x: dragLocation.x - geo.frame(in: .global).minX,
+                                  y: dragLocation.y - geo.frame(in: .global).minY)
+                        .transition(.scale.combined(with: .opacity))
+                        .zIndex(300)
+                        .allowsHitTesting(false)
+                }
             }
+            .ignoresSafeArea()
         }
     }
 
@@ -119,7 +147,6 @@ struct CompendiumHomeView: View {
     private var board: some View {
         VStack(spacing: 14) {
             ForEach(cards) { card in
-                if dragging?.cardID != card.id {
                     ZoneCardView(
                         card: card,
                         progress: store.progress(for: card),
@@ -127,79 +154,123 @@ struct CompendiumHomeView: View {
                     ) {
                         zoneCardID = card.id
                     }
-                    // Hold, then drag in one continuous touch. The drag starts
-                    // from the same finger position, so the card feels picked up.
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(key: CardFrameKey.self,
+                                              value: [card.id: geo.frame(in: .global)])
+                    })
+                    .rotationEffect(.degrees(shakeCardID == card.id ? 3 : 0))
+                    .animation(.linear(duration: 0.06).repeatCount(3, autoreverses: true), value: shakeCardID)
                     .gesture(
-                        DragGesture(minimumDistance: 0)
+                        DragGesture(minimumDistance: 0, coordinateSpace: .global)
                             .onChanged { value in
-                                // Once the hold has registered, the card tracks
-                                // the finger directly — one continuous motion.
-                                if holdRegistered {
-                                    withAnimation(.linear(duration: 0.05)) {
-                                        dragOffset = value.translation
+                                dragLocation = value.location
+                                dragVelocity = value.velocity
+                                if armingTask == nil && dragging == nil {
+                                    let cardID = card.id
+                                    armingTask = Task { @MainActor in
+                                        try? await Task.sleep(nanoseconds: 280_000_000)
+                                        guard !Task.isCancelled else { return }
+                                        guard dragging == nil else { armingTask = nil; return }
+                                        if card.kind.isEssential && !store.compendium.mode.allowEssentialDrag {
+                                            shakeCardID = cardID
+                                            Haptics.locked()
+                                            whisper.show("a default. Change it in Settings.")
+                                            Task { @MainActor in
+                                                try? await Task.sleep(nanoseconds: 200_000_000)
+                                                if shakeCardID == cardID { shakeCardID = nil }
+                                            }
+                                            armingTask = nil
+                                            return
+                                        }
+                                        dragLocation = value.location
+                                        withAnimation(.spring(response: 0.18, dampingFraction: 0.86)) {
+                                            dragging = DragState(cardID: cardID, card: card)
+                                        }
+                                        Haptics.gentle()
+                                        armingTask = nil
                                     }
                                 }
+                                let inside = deckFrame.insetBy(dx: -12, dy: -12).contains(value.location)
+                                if inside != enteredDeck {
+                                    enteredDeck = inside
+                                    if inside { Haptics.tap() }
+                                }
+                                withAnimation(.linear(duration: 0.08)) { deckHighlighted = inside }
                             }
                             .onEnded { value in
-                                defer { holdRegistered = false }
-                                guard holdRegistered else { return }
-                                let moved = abs(value.translation.width) + abs(value.translation.height) > 8
-                                guard moved else {
-                                    // A pure hold leaves the card lifted, ready
-                                    // for the user to start pulling.
-                                    dragOffset = .zero
+                                armingTask?.cancel()
+                                armingTask = nil
+                                guard dragging != nil else {
+                                    if abs(value.translation.width) < 8 && abs(value.translation.height) < 8 {
+                                        zoneCardID = card.id
+                                    }
+                                    withAnimation(.linear(duration: 0.08)) { deckHighlighted = false }
+                                    enteredDeck = false
                                     return
                                 }
-                                if value.location.y > deckDropZoneY {
-                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                let inside = deckFrame.insetBy(dx: -12, dy: -12).contains(value.location)
+                                if inside {
+                                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
                                         store.moveCardToDeck(card.id)
                                         dragging = nil
                                     }
-                                    Haptics.gentle()
+                                    Haptics.drop()
                                     whisper.show("back in the deck.")
                                 } else {
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                                         dragging = nil
                                     }
+                                    Haptics.tap()
                                 }
-                                dragOffset = .zero
+                                withAnimation(.linear(duration: 0.08)) { deckHighlighted = false }
+                                enteredDeck = false
                             }
                     )
+                    .opacity(dragging?.cardID == card.id ? 0 : 1)
                     .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.35)
+                        LongPressGesture(minimumDuration: 0.28)
                             .onEnded { _ in
-                                // Essentials stay put unless the user has
-                                // explicitly unlocked them in Settings.
+                                guard dragging == nil else { return }
                                 if card.kind.isEssential && !store.compendium.mode.allowEssentialDrag {
+                                    shakeCardID = card.id
                                     Haptics.locked()
                                     whisper.show("a default. Change it in Settings.")
+                                    Task { @MainActor in
+                                        try? await Task.sleep(nanoseconds: 200_000_000)
+                                        if shakeCardID == card.id { shakeCardID = nil }
+                                    }
                                     return
                                 }
-                                holdRegistered = true
-                                withAnimation(.easeOut(duration: 0.12)) {
+                                armingTask?.cancel()
+                                armingTask = nil
+                                if let f = cardFrames[card.id] {
+                                    dragLocation = CGPoint(x: f.midX, y: f.midY)
+                                }
+                                withAnimation(.spring(response: 0.18, dampingFraction: 0.86)) {
                                     dragging = DragState(cardID: card.id, card: card)
                                 }
                                 Haptics.gentle()
                             }
                     )
-                } else {
-                    // The lifted card leaves a quiet gap in the stack, which
-                    // also gives VoiceOver a place to act on the lifted card.
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .stroke(BotComic.inkFaint, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                        .frame(height: 80)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(card.title) lifted.")
-                        .accessibilityAction(named: "Drop into deck") {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                store.moveCardToDeck(card.id)
-                                dragging = nil
-                            }
+                    .overlay(alignment: .center) {
+                        if dragging?.cardID == card.id {
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .stroke(BotComic.inkFaint, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                                .frame(height: 80)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("\(card.title) lifted.")
+                                .accessibilityAction(named: "Drop into deck") {
+                                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                                        store.moveCardToDeck(card.id)
+                                        dragging = nil
+                                    }
+                                }
+                                .accessibilityAction(named: "Cancel") {
+                                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) { dragging = nil }
+                                }
+                                .allowsHitTesting(false)
                         }
-                        .accessibilityAction(named: "Cancel") {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { dragging = nil }
-                        }
-                }
+                    }
             }
 
             if store.canAddCard {
@@ -244,9 +315,17 @@ struct CompendiumHomeView: View {
                 DeckFanView(
                     cards: store.compendium.deckCards,
                     liftedID: $expandedDeckCard,
+                    highlighted: deckHighlighted,
+                    namespace: cardSpace,
+                    previewID: previewCard?.id,
                     onPullOut: { card in
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {
+                        expandedDeckCard = nil
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
                             previewCard = card
+                        }
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 50_000_000)
+                            withAnimation(.easeInOut(duration: 0.6)) { previewSpin = 180 }
                         }
                         Haptics.gentle()
                     }
@@ -258,10 +337,10 @@ struct CompendiumHomeView: View {
         .background {
             GeometryReader { geo in
                 Color.clear
-                    .onAppear { deckDropZoneY = geo.frame(in: .global).minY }
-                    .onChange(of: geo.frame(in: .global).minY) { _, y in deckDropZoneY = y }
+                    .preference(key: DeckFrameKey.self, value: geo.frame(in: .global))
             }
         }
+        .onPreferenceChange(DeckFrameKey.self) { deckFrame = $0 }
     }
 
     // MARK: Actions
@@ -285,6 +364,11 @@ struct CompendiumHomeView: View {
 /// The lifted, smaller version of a board card while it is being dragged.
 struct FloatingCard: View {
     let card: DayCard
+    var velocity: CGSize = .zero
+
+    private var tilt: Double {
+        max(-6, min(6, Double(velocity.width) * 0.04))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -298,11 +382,12 @@ struct FloatingCard: View {
         .padding(12)
         .frame(width: 200, height: 64, alignment: .leading)
         .comicPanel(face: BotComic.zone(card.kind).face, inkX: 5, inkY: 6)
-        .shadow(color: BotComic.ink.opacity(0.28), radius: 18, x: 0, y: 10)
-        .rotationEffect(.degrees(-3))
-        .opacity(0.95)
+        .shadow(color: BotComic.ink.opacity(0.34), radius: 24, x: 0, y: 14)
+        .rotationEffect(.degrees(tilt))
+        .scaleEffect(1.05)
+        .opacity(0.97)
         .accessibilityIdentifier("floating-card-\(card.id)")
-        .allowsHitTesting(true)
+        .allowsHitTesting(false)
     }
 }
 
@@ -423,60 +508,73 @@ struct DrainBar: View {
 struct DeckFanView: View {
     let cards: [DayCard]
     @Binding var liftedID: String?
+    var highlighted: Bool = false
+    var namespace: Namespace.ID
+    var previewID: String? = nil
     let onPullOut: (DayCard) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scrollOffset: CGFloat = 0
 
+    private let cardWidth: CGFloat = 260
     private let stripHeight: CGFloat = 104
-    private let cardWidth: CGFloat = 300
-    private let overlap: CGFloat = 86
+    private let overlap: CGFloat = 76
 
     var body: some View {
-        GeometryReader { geo in
-            let fullWidth = geo.size.width + 24
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: -cardWidth + overlap) {
-                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                        DeckCardView(
-                            card: card,
-                            lifted: liftedID == card.id,
-                            width: fullWidth,
-                            tilt: reduceMotion ? 0 : min(CGFloat(index) * 1.2, 4)
-                        )
-                        .onTapGesture {
-                            if liftedID == card.id {
-                                onPullOut(card)
-                            } else {
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                                    liftedID = card.id
-                                }
-                                Haptics.gentle()
-                            }
-                        }
-                        // Later cards sit on top, as in a real deck; the
-                        // lifted one floats above everything.
-                        .zIndex(liftedID == card.id ? 1000 : Double(index))
-                    }
+        GeometryReader { container in
+            ZStack(alignment: .center) {
+                if highlighted {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(BotComic.ink.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        .padding(2)
+                        .scaleEffect(1.02)
+                        .transition(.opacity)
                 }
-                .padding(.leading, 10)
-                .padding(.trailing, 60)
-                .padding(.bottom, 8)
-            }
-            .scrollClipDisabled()
-            .simultaneousGesture(
-                DragGesture()
-                    .onChanged { value in
-                        // A rolled deck settles any lifted card first.
-                        if liftedID != nil {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                                liftedID = nil
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: -cardWidth + overlap) {
+                        ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                            DeckCardView(
+                                card: card,
+                                lifted: liftedID == card.id,
+                                containerWidth: container.size.width,
+                                reduceMotion: reduceMotion,
+                                hidden: previewID == card.id
+                            )
+                            .matchedGeometryEffect(id: card.id, in: namespace, isSource: true)
+                            .opacity(previewID == card.id ? 0 : 1)
+                            .onTapGesture {
+                                if liftedID == card.id {
+                                    onPullOut(card)
+                                } else {
+                                    withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                                        liftedID = card.id
+                                    }
+                                    Haptics.gentle()
+                                }
+                            }
+                            .zIndex(liftedID == card.id ? 1000 : Double(index))
+                            .accessibilityLabel(liftedID == card.id
+                                ? "\(card.title). Pull out."
+                                : "\(card.title) card. Tap to lift.")
+                            .accessibilityHint("Double tap to lift. Double tap again to pull out.")
+                        }
+                    }
+                    .padding(.leading, 12)
+                    .padding(.trailing, 80)
+                    .padding(.bottom, 8)
+                }
+                .coordinateSpace(name: "deck")
+                .scrollClipDisabled()
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 4)
+                        .onChanged { _ in
+                            if liftedID != nil {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                    liftedID = nil
+                                }
                             }
                         }
-                        scrollOffset = value.translation.width
-                    }
-                    .onEnded { _ in scrollOffset = 0 }
-            )
+                )
+            }
         }
     }
 }
@@ -484,40 +582,50 @@ struct DeckFanView: View {
 struct DeckCardView: View {
     let card: DayCard
     let lifted: Bool
-    let width: CGFloat
-    var tilt: CGFloat = 0
+    let containerWidth: CGFloat
+    let reduceMotion: Bool
+    var hidden: Bool = false
 
     private var palette: ZonePalette { BotComic.zone(card.kind) }
+    private var reduce: Bool { reduceMotion }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Image(systemName: card.kind.systemImage)
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(BotComic.ink.opacity(0.85))
-                    .frame(width: 30, alignment: .leading)
-                Text(card.title.uppercased())
-                    .font(BotComic.kickerFont)
-                    .tracking(1.6)
-                    .foregroundStyle(BotComic.ink.opacity(0.85))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+        GeometryReader { geo in
+            let delta = geo.frame(in: .named("deck")).midX - containerWidth / 2
+            let rotation = reduce ? 0 : max(-4, min(4, delta * 0.03))
+            let arcY = reduce ? 0 : min(8, abs(delta) * 0.015)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Image(systemName: card.kind.systemImage)
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(BotComic.ink.opacity(0.85))
+                        .frame(width: 30, alignment: .leading)
+                    Text(card.title.uppercased())
+                        .font(BotComic.kickerFont)
+                        .tracking(1.6)
+                        .foregroundStyle(BotComic.ink.opacity(0.85))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                }
                 Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(16)
+            .frame(width: 260, height: lifted ? 150 : 104, alignment: .top)
+            .clipped()
+            .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
+            .comicSpacing(7)
+            .rotationEffect(.degrees(lifted ? 0 : rotation), anchor: .bottom)
+            .offset(y: (lifted ? -18 : 0) - arcY)
+            .scaleEffect(lifted ? 1.02 : 1)
+            .animation(.spring(response: lifted ? 0.26 : 0.34, dampingFraction: 0.86), value: lifted)
+            .opacity(hidden ? 0 : 1)
         }
-        .padding(16)
-        .frame(width: width, height: lifted ? 178 : 104, alignment: .top)
-        .clipped()
-        .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
-        .comicSpacing(7)
-        .rotationEffect(.degrees(lifted ? 0 : tilt), anchor: .bottomLeading)
-        .offset(y: lifted ? -26 : 0)
+        .frame(width: 260, height: lifted ? 150 : 104)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(lifted ? "\(card.title). Pull out." : "\(card.title) card. Tap to lift.")
-        .accessibilityHint("Double tap to lift. Double tap again to pull out.")
         .accessibilityIdentifier("deck-card-\(lifted ? "expanded-" : "")\(card.id)")
     }
 }
@@ -527,11 +635,12 @@ struct DeckCardView: View {
 /// the deck, not a full screen.
 struct CardPreview: View {
     let card: DayCard
+    var namespace: Namespace.ID
+    @Binding var spin: Double
     let onPlace: () -> Void
     let onCancel: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spun = false
 
     private var palette: ZonePalette { BotComic.zone(card.kind) }
 
@@ -560,16 +669,13 @@ struct CardPreview: View {
             }
             .padding(22)
             .frame(width: 280, height: 320)
+            .matchedGeometryEffect(id: card.id, in: namespace, isSource: false)
             .comicPanel(face: palette.soft, inkX: 7, inkY: 8, keyline: 4, stroke: 3)
             .rotation3DEffect(
-                .degrees(spun ? 360 : 0),
+                .degrees(reduceMotion ? 0 : spin),
                 axis: (x: 0, y: 1, z: 0),
                 perspective: 0.7
             )
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.75)) { spun = true }
-            }
             .padding(28)
         }
         .gesture(
@@ -579,4 +685,16 @@ struct CardPreview: View {
                 }
         )
     }
+}
+
+struct CardFrameKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+struct DeckFrameKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
 }

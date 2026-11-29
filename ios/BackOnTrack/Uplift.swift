@@ -71,4 +71,9 @@ enum Haptics {
         let generator = UINotificationFeedbackGenerator()
         generator.notificationOccurred(.warning)
     }
+
+    static func drop() {
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
+    }
 }

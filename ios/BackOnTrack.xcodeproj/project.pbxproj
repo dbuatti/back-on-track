@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		04A6645EB1A43A5BE122F851 /* CompendiumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89CEF2D2054141CE89E09180 /* CompendiumTests.swift */; };
-		0EEC8A296DD44F775B887FB3 /* DayQuestionnaire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D2EB693E991B86A69F3D653 /* DayQuestionnaire.swift */; };
 		123D38D8FC43A72A208BBEFF /* ComicPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 772591DF257B9C946594F500 /* ComicPanel.swift */; };
 		12D3BF244C4F1208815C5F0A /* FocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D8583B12F367651A9267318 /* FocusView.swift */; };
 		1514B8251BADE97C438FC0FA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7444F1A2608F75AA12EBD74B /* Assets.xcassets */; };
@@ -38,10 +37,13 @@
 		8DE02553C442C15344C24720 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA7826C4B7A32212B34833A /* HealthKitManager.swift */; };
 		902AC28F938FB767598A2332 /* DayCompendium.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21A07B6A38F0173BEED35515 /* DayCompendium.swift */; };
 		9118C1B03B7BBFC959FAB465 /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04525C375C067B32E4631180 /* AuthManager.swift */; };
+		93106E9CAA519342C0949B03 /* AppStore+DayCompass.swift in Sources */ = {isa = PBXBuildFile; fileRef = A776D0D0E3F15116E610F98B /* AppStore+DayCompass.swift */; };
 		953ABB4B1E1BA2663F54173C /* CompendiumUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 911B548F07945FFB89A62BC0 /* CompendiumUITests.swift */; };
 		963810E5C1D8CD6BB700D3B9 /* ZoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE38B29B7EC100B1A961355 /* ZoneView.swift */; };
+		9B0391CB9F17D82618824A9E /* DayCompass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 428B0C91AD0027A9A826FC2D /* DayCompass.swift */; };
 		A6295597DBDAE93958301EFF /* SmallWinCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AFA8C8EC8DE8791A13B11F /* SmallWinCard.swift */; };
 		AE2783D9CD8C457BF3BFBF1C /* MergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C288B94613307057DD6E63 /* MergeTests.swift */; };
+		B2C89D8A3D0EC5E5B45F2B94 /* DayCompassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9303C8D29F9AAB38CFF7CDF4 /* DayCompassView.swift */; };
 		B2DA3834596A74C286D36B15 /* PersonalizationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 559A11358AC1D6067046DCD0 /* PersonalizationView.swift */; };
 		B456640C4B6DE65EBCDAFEAF /* VoiceDumpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A45B3DF6FED91FD7683BEAF /* VoiceDumpView.swift */; };
 		CA740469DBA2772CAD6874B2 /* Program30.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0219275011AE3E910A692A7D /* Program30.swift */; };
@@ -88,6 +90,7 @@
 		31C81E688F6C56FB06803C98 /* ProgramCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramCard.swift; sourceTree = "<group>"; };
 		3311EBBDB674A89EDC0D7B89 /* BackOnTrackApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackOnTrackApp.swift; sourceTree = "<group>"; };
 		399A79C45D9ADAE207802EE2 /* Uplift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Uplift.swift; sourceTree = "<group>"; };
+		428B0C91AD0027A9A826FC2D /* DayCompass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayCompass.swift; sourceTree = "<group>"; };
 		4E6C9F462A3F97D00BB94833 /* ProgramEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramEngine.swift; sourceTree = "<group>"; };
 		559A11358AC1D6067046DCD0 /* PersonalizationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalizationView.swift; sourceTree = "<group>"; };
 		66E3BDBE3821AD47842B48B3 /* BackupCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCard.swift; sourceTree = "<group>"; };
@@ -99,18 +102,19 @@
 		772591DF257B9C946594F500 /* ComicPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicPanel.swift; sourceTree = "<group>"; };
 		7A45B3DF6FED91FD7683BEAF /* VoiceDumpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDumpView.swift; sourceTree = "<group>"; };
 		7CC11444E2F753CA05EFD455 /* BackOnTrackUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BackOnTrackUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		7D2EB693E991B86A69F3D653 /* DayQuestionnaire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayQuestionnaire.swift; sourceTree = "<group>"; };
 		7F63E2DBF92C8073B90BD225 /* BackOnTrack.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BackOnTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		84C80AB87F21897E465773ED /* WindDownModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindDownModeView.swift; sourceTree = "<group>"; };
 		8758932B3A77286EC8A0E427 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		89CEF2D2054141CE89E09180 /* CompendiumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompendiumTests.swift; sourceTree = "<group>"; };
 		911B548F07945FFB89A62BC0 /* CompendiumUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompendiumUITests.swift; sourceTree = "<group>"; };
 		92C288B94613307057DD6E63 /* MergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MergeTests.swift; sourceTree = "<group>"; };
+		9303C8D29F9AAB38CFF7CDF4 /* DayCompassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayCompassView.swift; sourceTree = "<group>"; };
 		9472C52958FE48DE519FC630 /* LinksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinksView.swift; sourceTree = "<group>"; };
 		97CD2E2861F17505241A0CDE /* BrainDumpIntelligence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrainDumpIntelligence.swift; sourceTree = "<group>"; };
 		9FA7826C4B7A32212B34833A /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
 		A1AFA8C8EC8DE8791A13B11F /* SmallWinCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmallWinCard.swift; sourceTree = "<group>"; };
 		A3B178C739B3555135A692C5 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		A776D0D0E3F15116E610F98B /* AppStore+DayCompass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppStore+DayCompass.swift"; sourceTree = "<group>"; };
 		BA736DE086E04D945509931E /* StateMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMerge.swift; sourceTree = "<group>"; };
 		BB634968CC7C3739FA65AF99 /* ScrollTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollTests.swift; sourceTree = "<group>"; };
 		BEF07FA8FC50C2E9247E483F /* AppStore+Compendium.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppStore+Compendium.swift"; sourceTree = "<group>"; };
@@ -138,6 +142,7 @@
 			children = (
 				E3280F3621456DEB1A2AF389 /* AppStore.swift */,
 				BEF07FA8FC50C2E9247E483F /* AppStore+Compendium.swift */,
+				A776D0D0E3F15116E610F98B /* AppStore+DayCompass.swift */,
 				7444F1A2608F75AA12EBD74B /* Assets.xcassets */,
 				04525C375C067B32E4631180 /* AuthManager.swift */,
 				743D2A6BE1EAAEDD8E75366A /* BackOnTrack-HealthKit.entitlements */,
@@ -150,8 +155,9 @@
 				1ED291783EBF882E93D50315 /* CompendiumSettingsView.swift */,
 				CD337AB0B0BF21E46501E14E /* CozyTimeView.swift */,
 				C4088DAD81C9E1F605FE7527 /* DailyLine.swift */,
+				428B0C91AD0027A9A826FC2D /* DayCompass.swift */,
+				9303C8D29F9AAB38CFF7CDF4 /* DayCompassView.swift */,
 				21A07B6A38F0173BEED35515 /* DayCompendium.swift */,
-				7D2EB693E991B86A69F3D653 /* DayQuestionnaire.swift */,
 				6F55DC4EE3CD6E927097C33F /* DoneForTodayCard.swift */,
 				1D8583B12F367651A9267318 /* FocusView.swift */,
 				9FA7826C4B7A32212B34833A /* HealthKitManager.swift */,
@@ -353,6 +359,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				229DC938536F541D8CB349DF /* AppStore+Compendium.swift in Sources */,
+				93106E9CAA519342C0949B03 /* AppStore+DayCompass.swift in Sources */,
 				27940C1FB0C5BFA2274E7A2C /* AppStore.swift in Sources */,
 				9118C1B03B7BBFC959FAB465 /* AuthManager.swift in Sources */,
 				1B38F2B55E365C435558A003 /* BackOnTrackApp.swift in Sources */,
@@ -364,8 +371,9 @@
 				54E1BD2EB2D7FD079A6AEDE4 /* CompendiumSettingsView.swift in Sources */,
 				D93592A8910D4965AFD05DB6 /* CozyTimeView.swift in Sources */,
 				E14DC2E424C9789C6C205598 /* DailyLine.swift in Sources */,
+				9B0391CB9F17D82618824A9E /* DayCompass.swift in Sources */,
+				B2C89D8A3D0EC5E5B45F2B94 /* DayCompassView.swift in Sources */,
 				902AC28F938FB767598A2332 /* DayCompendium.swift in Sources */,
-				0EEC8A296DD44F775B887FB3 /* DayQuestionnaire.swift in Sources */,
 				D823214C67C600071B20AA56 /* DoneForTodayCard.swift in Sources */,
 				12D3BF244C4F1208815C5F0A /* FocusView.swift in Sources */,
 				8DE02553C442C15344C24720 /* HealthKitManager.swift in Sources */,

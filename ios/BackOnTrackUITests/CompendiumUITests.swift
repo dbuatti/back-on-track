@@ -90,6 +90,7 @@ final class CompendiumUITests: XCTestCase {
         }
         let cardID = card.identifier.replacingOccurrences(of: "board-card-", with: "")
 
+        // A long press lifts the card out of the stack.
         card.press(forDuration: 0.6)
         XCTAssertTrue(app.descendants(matching: .any)["floating-card-" + cardID].waitForExistence(timeout: 5))
         XCTAssertFalse(card.exists)
