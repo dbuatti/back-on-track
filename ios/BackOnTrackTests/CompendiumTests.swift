@@ -35,6 +35,12 @@ final class CompendiumTests: XCTestCase {
         XCTAssertEqual(CardKind.allCases.filter(\.isEssential), [.morning, .anchors])
     }
 
+    func testEssentialDragIsOffByDefault() {
+        XCTAssertFalse(ModeState().allowEssentialDrag)
+        let decoded = try? JSONDecoder().decode(ModeState.self, from: Data("{}".utf8))
+        XCTAssertFalse(decoded?.allowEssentialDrag ?? true)
+    }
+
     func testArtStylesProduceDistinctPalettes() {
         let riso = BotComic.zone(.morning, style: .riso)
         let city = BotComic.zone(.morning, style: .city)

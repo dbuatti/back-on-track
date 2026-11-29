@@ -5,7 +5,7 @@ final class CompendiumUITests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-bot.localOnly", "YES", "-bot.onboardingComplete", "YES"]
+        app.launchArguments = ["-bot.localOnly", "YES", "-bot.onboardingComplete", "YES", "-bot.skipQuestionnaire", "YES"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         // Past 18:00 the app deliberately flips to wind-down. Force a day-mode
@@ -61,11 +61,11 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
         // The fan holds whichever cards are not on the board; use the first
         // two that are actually there rather than assuming fixed kinds.
-        let deckButtons = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to expand.'"))
+        let deckButtons = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to lift.'"))
         XCTAssertGreaterThan(deckButtons.count, 1)
         let first = deckButtons.element(boundBy: 0)
         first.tap()
-        let expanded = app.buttons.matching(NSPredicate(format: "label ENDSWITH '. Bring it into the day.'")).element(boundBy: 0)
+        let expanded = app.buttons.matching(NSPredicate(format: "label ENDSWITH '. Pull out.'")).element(boundBy: 0)
         XCTAssertTrue(expanded.waitForExistence(timeout: 5))
         // A second tap opens a centred preview with a clear "Not now" escape.
         expanded.tap()
@@ -78,13 +78,21 @@ final class CompendiumUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
 
-        let morning = app.descendants(matching: .any)["board-card-morning"]
-        XCTAssertTrue(morning.waitForExistence(timeout: 8))
+        // Essentials are locked by default; use a non-essential card.
+        var target: XCUIElement?
+        for id in ["study", "focus", "communications"] {
+            let candidate = app.descendants(matching: .any)["board-card-" + id]
+            if candidate.waitForExistence(timeout: 2) { target = candidate; break }
+        }
+        guard let card = target else {
+            XCTFail("No draggable card on the board")
+            return
+        }
+        let cardID = card.identifier.replacingOccurrences(of: "board-card-", with: "")
 
-        // A long press lifts the card out of the stack.
-        morning.press(forDuration: 0.6)
-        XCTAssertTrue(app.descendants(matching: .any)["floating-card-morning"].waitForExistence(timeout: 5))
-        XCTAssertFalse(morning.exists)
+        card.press(forDuration: 0.6)
+        XCTAssertTrue(app.descendants(matching: .any)["floating-card-" + cardID].waitForExistence(timeout: 5))
+        XCTAssertFalse(card.exists)
     }
 }
 

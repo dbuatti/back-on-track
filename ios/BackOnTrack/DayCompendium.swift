@@ -164,13 +164,17 @@ struct ModeState: Codable, Hashable {
     /// A deliberate one-day choice, e.g. "stay in the day" or "wind down now".
     var overrideDay: String
     var overrideMode: AppMode
+    /// Off by default: Morning and Daily anchors cannot be dragged out until
+    /// the user deliberately unlocks them in Settings.
+    var allowEssentialDrag: Bool
 
-    init(autoAtHour: Int = 18, endAtHour: Int = 5, autoEnabled: Bool = true, overrideDay: String = "", overrideMode: AppMode = .day) {
+    init(autoAtHour: Int = 18, endAtHour: Int = 5, autoEnabled: Bool = true, overrideDay: String = "", overrideMode: AppMode = .day, allowEssentialDrag: Bool = false) {
         self.autoAtHour = autoAtHour
         self.endAtHour = endAtHour
         self.autoEnabled = autoEnabled
         self.overrideDay = overrideDay
         self.overrideMode = overrideMode
+        self.allowEssentialDrag = allowEssentialDrag
     }
 
     init(from decoder: Decoder) throws {
@@ -181,6 +185,7 @@ struct ModeState: Codable, Hashable {
         overrideDay = try c.decodeIfPresent(String.self, forKey: .overrideDay) ?? ""
         let raw = try c.decodeIfPresent(String.self, forKey: .overrideMode) ?? AppMode.day.rawValue
         overrideMode = AppMode(rawValue: raw) ?? .day
+        allowEssentialDrag = try c.decodeIfPresent(Bool.self, forKey: .allowEssentialDrag) ?? false
     }
 }
 

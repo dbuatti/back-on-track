@@ -240,6 +240,36 @@ extension AppStore {
         updateCompendium { $0.mode.autoEnabled = on }
     }
 
+    func setAllowEssentialDrag(_ on: Bool) {
+        updateCompendium { $0.mode.allowEssentialDrag = on }
+    }
+
+    /// Applies questionnaire suggestions by filling spare slots with the
+    /// suggested kinds. Nothing is deleted; displaced cards return to the deck.
+    func applyQuestionnaire(_ kinds: [CardKind]) {
+        updateCompendium { c in
+            let protected = c.cards.filter(\.kind.isEssential).map(\.id)
+            var slots = c.board.slots.filter { protected.contains($0) }
+            var deck = c.board.deck
+
+            for kind in kinds {
+                guard slots.count < DayBoard.maxSlots else { break }
+                let id = kind.rawValue
+                if slots.contains(id) { continue }
+                slots.append(id)
+                deck.removeAll { $0 == id }
+            }
+
+            for id in c.board.slots where !slots.contains(id) && !protected.contains(id) {
+                if !deck.contains(id) { deck.append(id) }
+            }
+            c.board.slots = slots
+            c.board.deck = deck
+            c.mode.allowEssentialDrag = false
+        }
+        UserDefaults.standard.set(true, forKey: "bot.questionnaireDone")
+    }
+
     func setWindDownHour(_ hour: Int) {
         updateCompendium { $0.mode.autoAtHour = min(max(hour, 12), 23) }
     }

@@ -7,6 +7,7 @@ struct CompendiumHomeView: View {
     @State private var showSettings = false
     @State private var zoneCardID = ""
     @State private var expandedDeckCard: String?
+    @State private var showQuestionnaire = false
     @State private var dragging: DragState?
     @State private var dragOffset: CGSize = .zero
     @State private var deckDropZoneY: CGFloat = .infinity
@@ -43,9 +44,20 @@ struct CompendiumHomeView: View {
                     .environmentObject(whisper)
             }
         }
+        .onAppear {
+            if !UserDefaults.standard.bool(forKey: "bot.questionnaireDone")
+                && !UserDefaults.standard.bool(forKey: "bot.skipQuestionnaire") {
+                showQuestionnaire = true
+            }
+        }
+        .sheet(isPresented: $showQuestionnaire) {
+            DayQuestionnaire()
+                .environmentObject(store)
+        }
         .sheet(isPresented: $showSettings) {
             CompendiumSettingsView()
                 .environmentObject(store)
+                .environmentObject(whisper)
         }
         .overlay {
             if let card = previewCard {
@@ -156,6 +168,13 @@ struct CompendiumHomeView: View {
                     .simultaneousGesture(
                         LongPressGesture(minimumDuration: 0.35)
                             .onEnded { _ in
+                                // Essentials stay put unless the user has
+                                // explicitly unlocked them in Settings.
+                                if card.kind.isEssential && !store.compendium.mode.allowEssentialDrag {
+                                    Haptics.gentle()
+                                    whisper.show("a default. Change it in Settings.")
+                                    return
+                                }
                                 holdRegistered = true
                                 withAnimation(.easeOut(duration: 0.12)) {
                                     dragging = DragState(cardID: card.id, card: card)
@@ -207,51 +226,20 @@ struct CompendiumHomeView: View {
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
             } else {
-                // Cards fill the full width of the deck; only the top third is
-                // visible, like a real deck seen from above. Tap to lift one.
-                // A fanned deck: cards overlap and the run continues past the
-                // right edge, so you always see a sliver of the next card.
-                GeometryReader { geo in
-                    let cardWidth = geo.size.width + 18
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: -cardWidth + 92) {
-                            ForEach(store.compendium.deckCards) { card in
-                                DeckCardView(
-                                    card: card,
-                                    expanded: expandedDeckCard == card.id,
-                                    width: expandedDeckCard == card.id
-                                        ? cardWidth * 0.68
-                                        : cardWidth,
-                                    onExpand: {
-                                        if expandedDeckCard == card.id {
-                                            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                                                previewCard = card
-                                            }
-                                            Haptics.gentle()
-                                        } else {
-                                            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                                                expandedDeckCard = card.id
-                                            }
-                                            Haptics.gentle()
-                                        }
-                                    },
-                                    onPlace: {
-                                        store.placeCard(card.id, at: store.compendium.board.slots.count)
-                                        expandedDeckCard = nil
-                                        Haptics.gentle()
-                                        whisper.show("in.")
-                                    }
-                                )
-                                .zIndex(expandedDeckCard == card.id ? 200 : 0)
-                            }
+                // A real fanned deck: cards overlap, lean slightly, and roll
+                // horizontally under the finger. Swipe to browse; tap once to
+                // lift a card, twice to pull it out into the preview.
+                DeckFanView(
+                    cards: store.compendium.deckCards,
+                    liftedID: $expandedDeckCard,
+                    onPullOut: { card in
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {
+                            previewCard = card
                         }
-                        .padding(.leading, 12)
-                        .padding(.trailing, 40)
-                        .padding(.bottom, 8)
+                        Haptics.gentle()
                     }
-                    .scrollClipDisabled()
-                }
-                .frame(height: expandedDeckCard == nil ? 86 : 268)
+                )
+                .frame(height: expandedDeckCard == nil ? 118 : 268)
             }
         }
         .padding(.top, 4)
@@ -417,18 +405,75 @@ struct DrainBar: View {
 
 // MARK: - Deck
 
+/// A fanned deck of overlapping cards. Cards lean slightly, show only their
+/// top strip, and roll horizontally under the finger. Tapping lifts one;
+/// tapping the lifted one pulls it out for the centred preview.
+struct DeckFanView: View {
+    let cards: [DayCard]
+    @Binding var liftedID: String?
+    let onPullOut: (DayCard) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scrollOffset: CGFloat = 0
+
+    private let stripHeight: CGFloat = 104
+    private let cardWidth: CGFloat = 300
+    private let overlap: CGFloat = 86
+
+    var body: some View {
+        GeometryReader { geo in
+            let fullWidth = geo.size.width + 24
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: -cardWidth + overlap) {
+                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                        DeckCardView(
+                            card: card,
+                            lifted: liftedID == card.id,
+                            width: fullWidth,
+                            tilt: reduceMotion ? 0 : min(CGFloat(index) * 1.2, 4)
+                        )
+                        .onTapGesture {
+                            if liftedID == card.id {
+                                onPullOut(card)
+                            } else {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+                                    liftedID = card.id
+                                }
+                                Haptics.gentle()
+                            }
+                        }
+                        .zIndex(liftedID == card.id ? 200 : Double(cards.count - index))
+                    }
+                }
+                .padding(.leading, 10)
+                .padding(.trailing, 60)
+                .padding(.bottom, 8)
+            }
+            .scrollClipDisabled()
+            .simultaneousGesture(
+                DragGesture()
+                    .onChanged { value in
+                        // The fan rolls smoothly; lifting follows the leading
+                        // card so swiping feels like turning the deck.
+                        scrollOffset = value.translation.width
+                    }
+                    .onEnded { _ in scrollOffset = 0 }
+            )
+        }
+    }
+}
+
 struct DeckCardView: View {
     let card: DayCard
-    let expanded: Bool
+    let lifted: Bool
     let width: CGFloat
-    let onExpand: () -> Void
-    let onPlace: () -> Void
+    var tilt: CGFloat = 0
 
     private var palette: ZonePalette { BotComic.zone(card.kind) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
                 Image(systemName: card.kind.systemImage)
                     .font(.system(size: 24, weight: .light))
                     .foregroundStyle(BotComic.ink.opacity(0.85))
@@ -441,28 +486,20 @@ struct DeckCardView: View {
                     .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
             }
-
-            if expanded {
-                Text(card.kind.blurb)
-                    .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(BotComic.inkSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                ComicButton("Add this card", systemImage: "plus", face: palette.soft, action: onPlace)
-            }
+            Spacer(minLength: 0)
         }
         .padding(16)
-        .frame(width: width, height: expanded ? 250 : 104, alignment: .top)
+        .frame(width: width, height: lifted ? 178 : 104, alignment: .top)
         .clipped()
         .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
         .comicSpacing(7)
+        .rotationEffect(.degrees(lifted ? 0 : tilt), anchor: .bottomLeading)
+        .offset(y: lifted ? -26 : 0)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onExpand)
-        .zIndex(expanded ? 200 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(expanded ? "\(card.title). Bring it into the day." : "\(card.title) card. Tap to expand.")
-        .accessibilityIdentifier("deck-card-\(expanded ? "expanded-" : "")\(card.id)")
+        .accessibilityLabel(lifted ? "\(card.title). Pull out." : "\(card.title) card. Tap to lift.")
+        .accessibilityIdentifier("deck-card-\(lifted ? "expanded-" : "")\(card.id)")
     }
 }
 
@@ -515,5 +552,11 @@ struct CardPreview: View {
             }
             .padding(28)
         }
+        .gesture(
+            DragGesture(minimumDistance: 40)
+                .onEnded { value in
+                    if value.translation.height > 90 { onCancel() }
+                }
+        )
     }
 }

@@ -2,7 +2,9 @@ import SwiftUI
 
 struct CompendiumSettingsView: View {
     @EnvironmentObject var store: AppStore
+    @EnvironmentObject var whisper: WhisperManager
     @Environment(\.dismiss) private var dismiss
+    @State private var showQuestionnaire = false
 
     private var boardCards: [DayCard] { store.compendium.boardCards }
     private var deckCards: [DayCard] { store.compendium.deckCards }
@@ -10,19 +12,30 @@ struct CompendiumSettingsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Five cards is the whole table. Morning and Daily anchors are here by default — you can put either in the deck and nothing they hold is lost.")
-                        .font(.system(.footnote, design: .rounded))
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Five cards is the whole table. Morning and Daily anchors are defaults — nothing they hold is lost if you move them.")
+                        .font(.system(.subheadline, design: .rounded))
                         .foregroundStyle(BotComic.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
 
                     boardSection
                     deckSection
                     feelSection
+                    artDirectionSection
+
+                    ComicButton("Find my best cards", systemImage: "sparkles") {
+                        showQuestionnaire = true
+                    }
+                    .sheet(isPresented: $showQuestionnaire) {
+                        DayQuestionnaire()
+                            .environmentObject(store)
+                    }
+
                     resetSection
                 }
-                .padding(18)
-                .padding(.bottom, 24)
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 32)
             }
             .background(BotComic.paper.ignoresSafeArea())
             .navigationTitle("Make this day yours")
@@ -202,6 +215,25 @@ struct CompendiumSettingsView: View {
             ComicKicker(text: "Feel", color: BotComic.ink)
 
             artDirectionSection
+
+            Divider().overlay(BotComic.rule)
+
+            Toggle(isOn: Binding(
+                get: { store.compendium.mode.allowEssentialDrag },
+                set: { store.setAllowEssentialDrag($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Move the defaults too")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Text("Off keeps Morning and Daily anchors in place. Turn on to drag them like any other card.")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(BotComic.ink)
+            .accessibilityLabel("Allow moving the default cards")
 
             Divider().overlay(BotComic.rule)
 

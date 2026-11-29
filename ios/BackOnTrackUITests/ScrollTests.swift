@@ -13,7 +13,8 @@ final class ScrollTests: XCTestCase {
         // simulator already had installed.
         app.launchArguments = [
             "-bot.localOnly", "YES",
-            "-bot.onboardingComplete", "YES"
+            "-bot.onboardingComplete", "YES",
+            "-bot.skipQuestionnaire", "YES"
         ]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
