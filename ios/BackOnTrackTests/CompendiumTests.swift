@@ -51,6 +51,14 @@ final class CompendiumTests: XCTestCase {
         XCTAssertEqual(sleepDayKey(for: morning, calendar: cal), "2026-11-29")
     }
 
+    func testCommunicationsHasDailyPresetPrompts() {
+        var state = AppState()
+        SeedData.apply(to: &state)
+        let tasks = state.settings.lists.zones["communications"] ?? []
+        XCTAssertEqual(tasks.map(\.text), ["Message one person", "Email one person", "Get back to a message"])
+        XCTAssertEqual(Set(tasks.map(\.id)), ["c_message", "c_email", "c_reply"])
+    }
+
     func testUrgeCheckIsOnByDefault() {
         XCTAssertTrue(ModeState().askUrgeFirst)
         let decoded = try? JSONDecoder().decode(ModeState.self, from: Data("{}".utf8))

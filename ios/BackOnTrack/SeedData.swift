@@ -28,6 +28,17 @@ enum SeedData {
         ]
         appendMissing(insteadDefaults, to: &state.settings.lists.instead)
 
+        // The Communications zone comes with three quiet, daily prompts.
+        // Stable ids keep each day's mark on the same task across devices.
+        let communicationDefaults = [
+            ListItem(id: "c_message", text: "Message one person", note: nil, small: nil, url: nil),
+            ListItem(id: "c_email", text: "Email one person", note: nil, small: nil, url: nil),
+            ListItem(id: "c_reply", text: "Get back to a message", note: nil, small: nil, url: nil)
+        ]
+        var zones = state.settings.lists.zones
+        appendMissing(communicationDefaults, to: &zones["communications", default: []])
+        state.settings.lists.zones = zones
+
         if state.settings.shelves.isEmpty {
             state.settings.shelves = defaultShelves()
         } else {

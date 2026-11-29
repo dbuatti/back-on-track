@@ -111,6 +111,18 @@ final class CompendiumUITests: XCTestCase {
         card.press(forDuration: 0.6)
         XCTAssertTrue(app.descendants(matching: .any)["floating-card-" + cardID].waitForExistence(timeout: 5))
     }
+
+    func testHoldDeckCardLiftsIt() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
+        let deckCards = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to lift.'"))
+        XCTAssertGreaterThan(deckCards.count, 0)
+        let card = deckCards.element(boundBy: 0)
+        let id = card.identifier.replacingOccurrences(of: "deck-card-", with: "")
+
+        card.press(forDuration: 0.6)
+        XCTAssertTrue(app.descendants(matching: .any)["floating-card-" + id].waitForExistence(timeout: 5))
+    }
 }
 
 extension XCUIApplication {

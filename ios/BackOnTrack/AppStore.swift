@@ -116,6 +116,20 @@ final class AppStore: ObservableObject {
             UserDefaults.standard.set(true, forKey: "bot.compendiumFreshBoardV2")
             persistLocal()
         }
+        // Give existing installs the preset Communications prompts once.
+        if !UserDefaults.standard.bool(forKey: "bot.commPresetsV1") {
+            let presets = [
+                ListItem(id: "c_message", text: "Message one person", note: nil, small: nil, url: nil),
+                ListItem(id: "c_email", text: "Email one person", note: nil, small: nil, url: nil),
+                ListItem(id: "c_reply", text: "Get back to a message", note: nil, small: nil, url: nil)
+            ]
+            var zones = state.settings.lists.zones
+            let existing = Set(zones["communications", default: []].map(\.id))
+            zones["communications", default: []].append(contentsOf: presets.filter { !existing.contains($0.id) })
+            state.settings.lists.zones = zones
+            UserDefaults.standard.set(true, forKey: "bot.commPresetsV1")
+            persistLocal()
+        }
         isReady = true
         hasBootstrapped = true
     }

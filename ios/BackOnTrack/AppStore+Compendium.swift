@@ -82,6 +82,54 @@ extension AppStore {
         }
     }
 
+    /// Drops `id` into the slot currently occupied by `otherID`, exchanging
+    /// them. Used when a held card is dropped on an occupied board slot:
+    /// the occupant goes back to the deck (or swaps in place if the held card
+    /// is itself on the board). Returns false when the move is not allowed —
+    /// e.g. moving a chosen card past the three-card budget.
+    @discardableResult
+    func swapCard(_ id: String, with otherID: String) -> Bool {
+        var swapped = false
+        updateCompendium { c in
+            guard c.cards.contains(where: { $0.id == id }),
+                  let otherIndex = c.board.slots.firstIndex(of: otherID) else { return }
+            let heldIsOnBoard = c.board.slots.contains(id)
+            let heldIsEssential = CardKind(rawValue: id)?.isEssential == true
+            let otherIsEssential = CardKind(rawValue: otherID)?.isEssential == true
+
+            // Essentials keep their protected status; they can be swapped
+            // position with each other but a chosen card cannot displace one.
+            if heldIsEssential != otherIsEssential {
+                if heldIsEssential && !heldIsOnBoard {
+                    // An essential being placed over a chosen card is fine —
+                    // the chosen card goes to the deck.
+                } else if !heldIsEssential && otherIsEssential {
+                    return
+                }
+            }
+            if !heldIsEssential && !heldIsOnBoard && c.board.chosenCount >= DayBoard.maxChosen {
+                return
+            }
+
+            c.board.deck.removeAll { $0 == id }
+            if heldIsOnBoard {
+                guard let heldIndex = c.board.slots.firstIndex(of: id) else { return }
+                c.board.slots[heldIndex] = otherID
+                c.board.slots[otherIndex] = id
+            } else {
+                c.board.slots[otherIndex] = id
+                if !c.board.deck.contains(otherID) { c.board.deck.append(otherID) }
+            }
+            if let idx = c.cards.firstIndex(where: { $0.id == id }) { c.cards[idx].enabled = true }
+            if let idx = c.cards.firstIndex(where: { $0.id == otherID }) {
+                c.cards[idx].enabled = c.board.slots.contains(otherID)
+            }
+            c.board.lastManuallyReorderedAt = Date().timeIntervalSince1970
+            swapped = true
+        }
+        return swapped
+    }
+
     func moveSlot(from: Int, to: Int) {
         updateCompendium { c in
             guard c.board.slots.indices.contains(from), from != to else { return }
