@@ -13,7 +13,7 @@ struct CompendiumSettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Five cards is the whole table. Morning and Daily anchors are defaults — nothing they hold is lost if you move them.")
+                    Text("Morning and Daily anchors are always here. Add up to three more cards whenever you want them — nothing they hold is lost.")
                         .font(.system(.subheadline, design: .rounded))
                         .foregroundStyle(BotComic.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
@@ -88,9 +88,14 @@ struct CompendiumSettingsView: View {
                     .frame(width: 22)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(card.title)
+                    Text(store.displayTitle(for: card))
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .foregroundStyle(BotComic.ink)
+                    if card.kind == .addiction {
+                        Text("daily time • rolls over")
+                            .font(.system(.caption2, design: .rounded))
+                            .foregroundStyle(BotComic.inkFaint)
+                    } else {
                     Picker("", selection: Binding(
                         get: { card.progressMode },
                         set: { store.setCardProgressMode(card.id, mode: $0) }
@@ -104,6 +109,7 @@ struct CompendiumSettingsView: View {
                     .tint(BotComic.ink)
                     .frame(width: 200)
                     .accessibilityLabel("\(card.title) progress type")
+                    }
                 }
 
                 Spacer(minLength: 6)
@@ -217,6 +223,23 @@ struct CompendiumSettingsView: View {
             artDirectionSection
 
             Divider().overlay(BotComic.rule)
+
+            Toggle(isOn: Binding(
+                get: { store.compendium.mode.askUrgeFirst },
+                set: { store.setAskUrgeFirst($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ask about the urge first")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Text("A quiet check before you spend Time on the thing.")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(BotComic.ink)
+            .accessibilityLabel("Ask about the urge first")
 
             Toggle(isOn: Binding(
                 get: { store.compendium.mode.allowEssentialDrag },

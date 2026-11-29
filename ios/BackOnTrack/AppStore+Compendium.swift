@@ -3,6 +3,13 @@ import Foundation
 /// Store mutations for the day compendium. Kept apart from `AppStore.swift` so
 /// the existing Home/Time/Shelves code stays untouched and easy to diff.
 extension AppStore {
+    func displayTitle(for card: DayCard) -> String {
+        guard card.kind == .addiction else { return card.title }
+        let label = state.settings.personalization?.focusLabel ?? ""
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == "a gentle pause" ? "Time with the thing" : "Time with \(trimmed)"
+    }
+
     var compendium: CompendiumSettings { state.settings.compendium ?? .default }
 
     var appMode: AppMode { CompendiumEngine.effectiveMode(compendium.mode) }
@@ -37,7 +44,8 @@ extension AppStore {
         return CompendiumEngine.displayOrder(cards: c.cards, board: c.board, progress: states)
     }
 
-    var canAddCard: Bool { compendium.board.slots.count < DayBoard.maxSlots }
+    /// The two essentials never consume the budget; up to three chosen cards.
+    var canAddCard: Bool { compendium.board.chosenCount < DayBoard.maxChosen }
 
     // MARK: Layout
 
@@ -47,13 +55,13 @@ extension AppStore {
     func placeCard(_ id: String, at index: Int) {
         updateCompendium { c in
             guard c.cards.contains(where: { $0.id == id }) else { return }
+            let isEssential = CardKind(rawValue: id)?.isEssential == true
+            if !isEssential && c.board.slots.contains(id) { return } // already chosen
+            if !isEssential && c.board.chosenCount >= DayBoard.maxChosen { return }
+
             c.board.deck.removeAll { $0 == id }
             var slots = c.board.slots.filter { $0 != id }
             let target = min(max(index, 0), slots.count)
-            if slots.count >= DayBoard.maxSlots {
-                let displaced = slots.remove(at: min(target, slots.count - 1))
-                if !c.board.deck.contains(displaced) { c.board.deck.append(displaced) }
-            }
             slots.insert(id, at: min(target, slots.count))
             c.board.slots = slots
             c.board.lastManuallyReorderedAt = Date().timeIntervalSince1970
@@ -244,19 +252,26 @@ extension AppStore {
         updateCompendium { $0.mode.allowEssentialDrag = on }
     }
 
+    func setAskUrgeFirst(_ on: Bool) {
+        updateCompendium { $0.mode.askUrgeFirst = on }
+    }
+
     /// Applies questionnaire suggestions by filling spare slots with the
     /// suggested kinds. Nothing is deleted; displaced cards return to the deck.
     func applyQuestionnaire(_ kinds: [CardKind]) {
         updateCompendium { c in
             let protected = c.cards.filter(\.kind.isEssential).map(\.id)
             var slots = c.board.slots.filter { protected.contains($0) }
+            var chosen = 0
             var deck = c.board.deck
 
             for kind in kinds {
-                guard slots.count < DayBoard.maxSlots else { break }
+                guard chosen < DayBoard.maxChosen else { break }
                 let id = kind.rawValue
                 if slots.contains(id) { continue }
+                if CardKind(rawValue: id)?.isEssential == true { continue }
                 slots.append(id)
+                chosen += 1
                 deck.removeAll { $0 == id }
             }
 

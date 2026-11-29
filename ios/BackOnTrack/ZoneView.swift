@@ -40,7 +40,6 @@ struct ZoneView: View {
                         if card.progressMode != .timer || !tasks.isEmpty {
                             taskPanel
                         }
-                        quietLine
                     }
                     .padding(.horizontal, 18)
                     .padding(.bottom, 24)
@@ -59,17 +58,13 @@ struct ZoneView: View {
                 },
             including: .gesture
         )
-        .alert("Add a small thing", isPresented: $adding) {
-            TextField("Thing", text: $newTask)
-            TextField("Smallest version (optional)", text: $newSmall)
+        .alert("Add a task", isPresented: $adding) {
+            TextField("Task", text: $newTask)
             Button("Add") {
-                store.addZoneTask(newTask, small: newSmall, to: card)
+                store.addZoneTask(newTask, small: "", to: card)
                 newTask = ""
-                newSmall = ""
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Small enough for a hard day.")
         }
     }
 
@@ -129,12 +124,9 @@ struct ZoneView: View {
             .buttonStyle(ComicPressStyle())
             .accessibilityIdentifier("zone-back")
 
-            Text(card.title)
+            Text(store.displayTitle(for: card))
                 .font(.system(.largeTitle, design: .serif))
                 .foregroundStyle(BotComic.ink)
-            Text("One small thing is enough.")
-                .font(.system(.subheadline, design: .rounded))
-                .foregroundStyle(BotComic.ink.opacity(0.72))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)
@@ -254,14 +246,6 @@ struct ZoneView: View {
                         .font(.system(.caption, design: .rounded))
                         .foregroundStyle(BotComic.inkSoft)
                 }
-                DisclosureGroup("Even smaller") {
-                    Text(item.small ?? "Just start with one small part.")
-                        .font(.system(.caption, design: .rounded))
-                        .foregroundStyle(BotComic.inkSoft)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .font(.system(.caption, design: .rounded))
-                .foregroundStyle(BotComic.inkSoft)
             }
 
             if let urlString = item.url, let url = URL(string: urlString) {
@@ -279,16 +263,6 @@ struct ZoneView: View {
         .contentShape(Rectangle())
     }
 
-    private var quietLine: some View {
-        Group {
-            if progress.isComplete {
-                Text("That's enough here.")
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(BotComic.ink.opacity(0.62))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
 
     // MARK: Footer
 
@@ -360,10 +334,28 @@ struct WaveShape: Shape {
 /// onto the Home card: 30 minutes to begin with, unused minutes carried over.
 struct TimeBankPanel: View {
     @EnvironmentObject var store: AppStore
+    @EnvironmentObject var whisper: WhisperManager
     let card: DayCard
     let palette: ZonePalette
 
+    @State private var askingUrge = false
+    @State private var alternative: String?
+
     private var ct: CozyTimerState { store.state.settings.cozyTimer ?? CozyTimerState() }
+
+    private var urgeEnabled: Bool {
+        store.state.settings.compendium?.mode.askUrgeFirst ?? true
+    }
+
+    private func begin() {
+        if urgeEnabled && !ct.active {
+            alternative = store.state.settings.lists.instead.randomElement()?.text
+            askingUrge = true
+        } else {
+            store.startCozy()
+        }
+        Haptics.gentle()
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -394,10 +386,10 @@ struct TimeBankPanel: View {
                 ) {
                     if running {
                         store.stopCozy(finished: false)
+                        Haptics.gentle()
                     } else {
-                        store.startCozy()
+                        begin()
                     }
-                    Haptics.gentle()
                 }
 
                 if ct.bankedMinutes > 0 && !running {
@@ -414,6 +406,25 @@ struct TimeBankPanel: View {
             .comicPanel(face: BotComic.paperHi, flat: true)
             .comicSpacing()
             .onAppear { store.creditCozy() }
+            .alert("Is this the urge, or the choice?", isPresented: $askingUrge) {
+                Button("Start anyway") {
+                    store.startCozy()
+                    Haptics.gentle()
+                }
+                Button("Not right now") {
+                    if let alternative {
+                        whisper.show(alternative)
+                    }
+                    Haptics.gentle()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if let alternative {
+                    Text("Something else you could do: \(alternative)")
+                } else {
+                    Text("Nothing has to be spent right now.")
+                }
+            }
         }
     }
 

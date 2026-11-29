@@ -18,17 +18,30 @@ final class CompendiumTests: XCTestCase {
 
     // MARK: Board
 
-    func testDefaultBoardFillsAllFiveSlots() {
+    func testDefaultBoardHasOnlyTheEssentials() {
         let c = CompendiumSettings.default
-        XCTAssertEqual(c.board.slots, ["morning", "anchors", "focus", "communications", "addiction"])
-        XCTAssertEqual(c.board.slots.count, DayBoard.maxSlots)
-        XCTAssertEqual(Set(c.board.deck), ["study", "recreation", "housework", "freeTime"])
+        XCTAssertEqual(c.board.slots, ["morning", "anchors"])
+        XCTAssertEqual(c.board.chosenCount, 0)
+        XCTAssertEqual(Set(c.board.deck), Set(CardKind.allCases.map(\.rawValue)).subtracting(["morning", "anchors"]))
         XCTAssertEqual(c.cards.count, CardKind.allCases.count)
     }
 
     func testBoardNeverHoldsMoreThanFiveCards() {
         let board = DayBoard(slots: ["a", "b", "c", "d", "e", "f", "g"], deck: [])
         XCTAssertEqual(board.slots.count, DayBoard.maxSlots)
+    }
+
+    func testEssentialsDoNotCountTowardsTheChosenBudget() {
+        let c = CompendiumSettings.default
+        XCTAssertEqual(c.board.chosenCount, 0)
+        XCTAssertEqual(DayBoard.maxChosen, 3)
+        XCTAssertTrue(Set(c.board.slots.prefix(2)).isSuperset(of: ["morning", "anchors"]))
+    }
+
+    func testUrgeCheckIsOnByDefault() {
+        XCTAssertTrue(ModeState().askUrgeFirst)
+        let decoded = try? JSONDecoder().decode(ModeState.self, from: Data("{}".utf8))
+        XCTAssertTrue(decoded?.askUrgeFirst ?? false)
     }
 
     func testMorningAndAnchorsAreTheOnlyEssentials() {
@@ -286,5 +299,39 @@ final class CompendiumTests: XCTestCase {
         let decoded = try JSONDecoder().decode(AppState.self, from: data)
         XCTAssertEqual(decoded.settings.compendium?.board.slots, CompendiumSettings.default.board.slots)
         XCTAssertEqual(decoded.settings.compendium?.cards.count, CardKind.allCases.count)
+    }
+
+    func testCardSettingsSurviveBoardAndDeckMoves() throws {
+        var state = AppState()
+        var compendium = CompendiumSettings.default
+        let original = try XCTUnwrap(compendium.cards.first(where: { $0.kind == .study }))
+        var modified = original
+        modified.progressMode = .timer
+        modified.plannedMinutes = 45
+        modified.pinned = false
+        if let index = compendium.cards.firstIndex(where: { $0.id == original.id }) {
+            compendium.cards[index] = modified
+        }
+        compendium.timers[original.id] = ZoneTimer(
+            plannedSeconds: 45 * 60, day: dayKey(), done: false
+        )
+        state.settings.compendium = compendium
+
+        // Simulate a board -> deck -> board round trip at the data layer.
+        compendium.board.slots.removeAll { $0 == original.id }
+        if !compendium.board.deck.contains(original.id) {
+            compendium.board.deck.append(original.id)
+        }
+        compendium.board.deck.removeAll { $0 == original.id }
+        compendium.board.slots.insert(original.id, at: 0)
+
+        let data = try JSONEncoder().encode(state)
+        let decoded = try JSONDecoder().decode(AppState.self, from: data)
+        let restored = try XCTUnwrap(decoded.settings.compendium?.cards.first(where: { $0.id == original.id }))
+        XCTAssertEqual(restored.progressMode, .timer)
+        XCTAssertEqual(restored.plannedMinutes, 45)
+        XCTAssertFalse(restored.pinned)
+        XCTAssertNotNil(decoded.settings.compendium?.timers[original.id])
+        XCTAssertEqual(decoded.settings.compendium?.timers[original.id]?.plannedSeconds, 45 * 60)
     }
 }

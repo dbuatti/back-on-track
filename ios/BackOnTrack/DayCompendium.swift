@@ -126,7 +126,15 @@ struct DayCard: Codable, Identifiable, Hashable {
 }
 
 struct DayBoard: Codable, Hashable {
+    /// Essentials (Morning + Daily anchors) are always on the board. The user
+    /// chooses up to three more cards during the day.
+    static let maxChosen = 3
     static let maxSlots = 5
+
+    /// Up to three optional cards; the two essentials do not count.
+    var chosenCount: Int {
+        slots.filter { CardKind(rawValue: $0)?.isEssential != true }.count
+    }
 
     /// Card ids in visual order. Authoritative: nothing reorders this on its own.
     var slots: [String]
@@ -167,14 +175,17 @@ struct ModeState: Codable, Hashable {
     /// Off by default: Morning and Daily anchors cannot be dragged out until
     /// the user deliberately unlocks them in Settings.
     var allowEssentialDrag: Bool
+    /// Ask a quiet question before spending Time on the pull.
+    var askUrgeFirst: Bool
 
-    init(autoAtHour: Int = 18, endAtHour: Int = 5, autoEnabled: Bool = true, overrideDay: String = "", overrideMode: AppMode = .day, allowEssentialDrag: Bool = false) {
+    init(autoAtHour: Int = 18, endAtHour: Int = 5, autoEnabled: Bool = true, overrideDay: String = "", overrideMode: AppMode = .day, allowEssentialDrag: Bool = false, askUrgeFirst: Bool = true) {
         self.autoAtHour = autoAtHour
         self.endAtHour = endAtHour
         self.autoEnabled = autoEnabled
         self.overrideDay = overrideDay
         self.overrideMode = overrideMode
         self.allowEssentialDrag = allowEssentialDrag
+        self.askUrgeFirst = askUrgeFirst
     }
 
     init(from decoder: Decoder) throws {
@@ -186,6 +197,7 @@ struct ModeState: Codable, Hashable {
         let raw = try c.decodeIfPresent(String.self, forKey: .overrideMode) ?? AppMode.day.rawValue
         overrideMode = AppMode(rawValue: raw) ?? .day
         allowEssentialDrag = try c.decodeIfPresent(Bool.self, forKey: .allowEssentialDrag) ?? false
+        askUrgeFirst = try c.decodeIfPresent(Bool.self, forKey: .askUrgeFirst) ?? true
     }
 }
 
@@ -237,10 +249,10 @@ struct CompendiumSettings: Codable, Hashable {
         timers = try c.decodeIfPresent([String: ZoneTimer].self, forKey: .timers) ?? [:]
     }
 
-    /// Morning, Anchors, Focus and Communications on the board; the rest wait
-    /// in the deck. The fifth slot is left open on purpose.
+    /// Morning and Daily anchors are always there. Everything else waits in
+    /// the deck: the user loads in up to three cards as the day asks for them.
     static let `default`: CompendiumSettings = {
-        let onBoard: [CardKind] = [.morning, .anchors, .focus, .communications, .addiction]
+        let onBoard: [CardKind] = [.morning, .anchors]
         let cards = CardKind.allCases.map { kind in
             DayCard(kind: kind, enabled: onBoard.contains(kind))
         }

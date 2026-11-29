@@ -21,8 +21,8 @@ struct DayCompassView: View {
                 options: [("morning","A calm morning routine"),("walk","A walk or movement"),("read","Reading or journaling"),("sleep","Sleep and rest"),("quiet","Quiet time alone"),("people","Being with people"),("unsure","Not sure")]),
         Question(id: "messages", title: "How do you feel about messages and people during the day?",
                 options: [("set_time","I like a set time for them"),("forget","I often forget to reply"),("keep_out","I'd rather keep them out of this"),("unsure","Not sure")]),
-        Question(id: "pull", title: "Is there something you enjoy that can quietly take over?",
-                options: [("yes_track","Yes, and a gentle allowance would help"),("yes_no_track","Yes, but I don't want to track it"),("no","No, nothing like that"),("unsure","Not sure")]),
+        Question(id: "pull", title: "Is there something you enjoy that you sometimes lose track of time with?",
+                options: [("yes_track","Yes — and seeing a gentle allowance would help"),("yes_no_track","Yes — but I'd rather not measure it"),("no","No, nothing like that"),("unsure","Not sure")]),
         Question(id: "table", title: "How much on your day table feels right?",
                 options: [("few","Just a couple of cards"),("some","Three or four"),("full","Up to five"),("unsure","I don't know yet")])
     ]

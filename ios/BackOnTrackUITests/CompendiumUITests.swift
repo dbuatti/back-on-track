@@ -50,7 +50,6 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         card.tap()
 
-        XCTAssertTrue(app.staticTexts["One small thing is enough."].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["WAKE TIME"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Log now"].exists)
         app.descendants(matching: .any)["zone-back"].tap()
@@ -78,11 +77,24 @@ final class CompendiumUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
 
-        // Essentials are locked by default; use a non-essential card.
+        // Essentials are locked by default. Use a chosen card if one is on
+        // the board; otherwise load one from the deck first.
         var target: XCUIElement?
-        for id in ["study", "focus", "communications"] {
+        for id in ["study", "focus", "communications", "addiction", "recreation"] {
             let candidate = app.descendants(matching: .any)["board-card-" + id]
             if candidate.waitForExistence(timeout: 2) { target = candidate; break }
+        }
+        if target == nil {
+            let deckCard = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to lift.'")).element(boundBy: 0)
+            XCTAssertTrue(deckCard.waitForExistence(timeout: 8))
+            deckCard.tap()
+            let add = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Bring it into the day.'")).element(boundBy: 0)
+            XCTAssertTrue(add.waitForExistence(timeout: 5))
+            add.tap()
+            for id in ["study", "focus", "communications", "addiction", "recreation"] {
+                let candidate = app.descendants(matching: .any)["board-card-" + id]
+                if candidate.waitForExistence(timeout: 2) { target = candidate; break }
+            }
         }
         guard let card = target else {
             XCTFail("No draggable card on the board")
@@ -90,10 +102,10 @@ final class CompendiumUITests: XCTestCase {
         }
         let cardID = card.identifier.replacingOccurrences(of: "board-card-", with: "")
 
-        // A long press lifts the card out of the stack.
+        // A hold lifts the card out of the stack. It settles back gently on
+        // release, so assert the lifted state right after the press ends.
         card.press(forDuration: 0.6)
         XCTAssertTrue(app.descendants(matching: .any)["floating-card-" + cardID].waitForExistence(timeout: 5))
-        XCTAssertFalse(card.exists)
     }
 }
 
