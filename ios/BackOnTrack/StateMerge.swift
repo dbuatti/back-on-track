@@ -36,6 +36,7 @@ enum StateMerge {
         }
         result.settings.lists.zones = zones
         result.settings.compendium = mergeCompendium(a.compendium, b.compendium, incomingWins: incomingWins)
+        result.settings.dayCompass = mergeDayCompass(a.dayCompass, b.dayCompass)
         result.settings.shelves = unionShelves(a.shelves, b.shelves)
         result.settings.loans = union(a.loans, b.loans)
         result.settings.myLinks = union(a.myLinks, b.myLinks)
@@ -145,6 +146,29 @@ enum StateMerge {
             timers[key] = timer
         }
         result.timers = timers
+        return result
+    }
+
+    static func mergeDayCompass(_ a: DayCompassState?, _ b: DayCompassState?) -> DayCompassState? {
+        guard let a else { return b }
+        guard let b else { return a }
+        let bNewer = (b.completedAt ?? 0) >= (a.completedAt ?? 0)
+        let newer = bNewer ? b : a
+        let older = bNewer ? a : b
+        var result = newer
+        var byId: [String: DayCompassDecision] = [:]
+        for d in older.decisions + newer.decisions {
+            if let existing = byId[d.id] {
+                if d.decidedAt > existing.decidedAt { byId[d.id] = d }
+            } else {
+                byId[d.id] = d
+            }
+        }
+        result.decisions = Array(byId.values)
+        result.completedAt = max(a.completedAt ?? 0, b.completedAt ?? 0)
+        result.lastTriedAt = max(a.lastTriedAt ?? 0, b.lastTriedAt ?? 0)
+        result.version = max(a.version, b.version)
+        if result.answers.isEmpty { result.answers = older.answers }
         return result
     }
 }

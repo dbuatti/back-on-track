@@ -194,6 +194,50 @@ struct Personalization: Codable, Hashable {
     }
 }
 
+struct DayCompassDecision: Codable, Identifiable, Hashable {
+    var id: String
+    var status: String
+    var decidedAt: Double
+
+    init(id: String, status: String, decidedAt: Double = Date().timeIntervalSince1970 * 1000) {
+        self.id = id
+        self.status = status
+        self.decidedAt = decidedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        status = try c.decodeIfPresent(String.self, forKey: .status) ?? "dismissed"
+        decidedAt = try c.decodeIfPresent(Double.self, forKey: .decidedAt) ?? Date().timeIntervalSince1970 * 1000
+    }
+}
+
+struct DayCompassState: Codable, Hashable {
+    var version: Int
+    var completedAt: Double?
+    var lastTriedAt: Double?
+    var answers: [String: String]
+    var decisions: [DayCompassDecision]
+
+    init(version: Int = 1, completedAt: Double? = nil, lastTriedAt: Double? = nil, answers: [String: String] = [:], decisions: [DayCompassDecision] = []) {
+        self.version = version
+        self.completedAt = completedAt
+        self.lastTriedAt = lastTriedAt
+        self.answers = answers
+        self.decisions = decisions
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        completedAt = try c.decodeIfPresent(Double.self, forKey: .completedAt)
+        lastTriedAt = try c.decodeIfPresent(Double.self, forKey: .lastTriedAt)
+        answers = try c.decodeIfPresent([String: String].self, forKey: .answers) ?? [:]
+        decisions = try c.decodeIfPresent([DayCompassDecision].self, forKey: .decisions) ?? []
+    }
+}
+
 struct AppSettings: Codable, Hashable {
     var targetBed: String
     var intentionIndex: Int
@@ -211,7 +255,8 @@ struct AppSettings: Codable, Hashable {
     var doneForToday: String
     var lists: Lists
     var compendium: CompendiumSettings?
-
+    var dayCompass: DayCompassState?
+    
     struct Lists: Codable, Hashable {
         var morning: [ListItem]
         var anchors: [ListItem]
@@ -253,6 +298,7 @@ struct AppSettings: Codable, Hashable {
         doneForToday = ""
         lists = Lists()
         compendium = nil
+        dayCompass = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -273,6 +319,7 @@ struct AppSettings: Codable, Hashable {
         doneForToday = try c.decodeIfPresent(String.self, forKey: .doneForToday) ?? ""
         lists = try c.decodeIfPresent(Lists.self, forKey: .lists) ?? Lists()
         compendium = try c.decodeIfPresent(CompendiumSettings.self, forKey: .compendium)
+        dayCompass = try c.decodeIfPresent(DayCompassState.self, forKey: .dayCompass)
     }
 }
 

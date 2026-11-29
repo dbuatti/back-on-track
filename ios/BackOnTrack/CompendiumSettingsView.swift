@@ -4,7 +4,7 @@ struct CompendiumSettingsView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var whisper: WhisperManager
     @Environment(\.dismiss) private var dismiss
-    @State private var showQuestionnaire = false
+    @State private var showDayCompass = false
 
     private var boardCards: [DayCard] { store.compendium.boardCards }
     private var deckCards: [DayCard] { store.compendium.deckCards }
@@ -24,10 +24,10 @@ struct CompendiumSettingsView: View {
                     artDirectionSection
 
                     ComicButton("Find my best cards", systemImage: "sparkles") {
-                        showQuestionnaire = true
+                        showDayCompass = true
                     }
-                    .sheet(isPresented: $showQuestionnaire) {
-                        DayQuestionnaire()
+                    .sheet(isPresented: $showDayCompass) {
+                        DayCompassView()
                             .environmentObject(store)
                     }
 

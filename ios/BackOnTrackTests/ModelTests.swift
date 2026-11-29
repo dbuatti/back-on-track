@@ -45,4 +45,29 @@ final class ModelTests: XCTestCase {
         let decoded = try JSONDecoder().decode(Program30State.self, from: json)
         XCTAssertNil(decoded.pace)
     }
+
+    func testDayCompassStateDefaultsWhenMissing() throws {
+        let json = "{}".data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(DayCompassState.self, from: json)
+        XCTAssertEqual(decoded.version, 1)
+        XCTAssertNil(decoded.completedAt)
+        XCTAssertTrue(decoded.answers.isEmpty)
+        XCTAssertTrue(decoded.decisions.isEmpty)
+    }
+
+    func testAppStateWithoutDayCompassDecodes() throws {
+        let json = """
+        {"settings":{"targetBed":"22:30","updatedAt":1},"days":{}}
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(AppState.self, from: json)
+        XCTAssertNil(decoded.settings.dayCompass)
+    }
+
+    func testDayCompassUnderstandingFiltersOnBoardAndDismissed() {
+        var state = DayCompassState()
+        state.answers = ["room":"learn","table":"some"]
+        let personalization: Personalization? = nil
+        let understanding = DayCompassEngine.understand(state: state, personalization: personalization, boardCardIds: ["study"])
+        XCTAssertFalse(understanding.suggestedCardIds.contains("study"))
+    }
 }

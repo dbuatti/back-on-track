@@ -65,4 +65,10 @@ enum Haptics {
         let generator = UIImpactFeedbackGenerator(style: .soft)
         generator.impactOccurred()
     }
+
+    /// A soft warning for an action that is deliberately not available.
+    static func locked() {
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.warning)
+    }
 }

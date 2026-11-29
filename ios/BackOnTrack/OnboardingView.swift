@@ -5,6 +5,7 @@ struct OnboardingView: View {
     @EnvironmentObject var auth: AuthManager
 
     @State private var step = 0
+    @State private var showingDayCompass = false
     @State private var focusArea = "none"
     @State private var customFocus = ""
     @State private var supports: Set<String> = ["pause", "smallSteps"]
@@ -41,7 +42,8 @@ struct OnboardingView: View {
                         case 1: focusStep
                         case 2: supportsStep
                         case 3: starterStep
-                        default: syncStep
+                        case 4: syncStep
+                        default: dayCompassStep
                         }
                     }
                     .padding(20)
@@ -55,7 +57,7 @@ struct OnboardingView: View {
 
     private var progress: some View {
         HStack(spacing: 8) {
-            ForEach(0..<5, id: \.self) { i in
+            ForEach(0..<6, id: \.self) { i in
                 Capsule()
                     .fill(i <= step ? BotTheme.accent : BotTheme.line)
                     .frame(height: 5)
@@ -172,6 +174,34 @@ struct OnboardingView: View {
         }
     }
 
+    private var dayCompassStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Shape your day (optional)")
+                .font(BotTheme.titleFont).foregroundStyle(BotTheme.ink)
+            Text("A few questions about what matters. Suggests cards; nothing changes until you choose.")
+                .font(.subheadline).foregroundStyle(BotTheme.soft)
+            Button { showingDayCompass = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "safari")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Try the day compass").font(.headline).foregroundStyle(BotTheme.ink)
+                        Text("Takes about a minute.").font(.caption).foregroundStyle(BotTheme.soft)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(BotTheme.soft)
+                }
+                .padding(16)
+                .background(BotTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            Text("You can also try it later from Settings.")
+                .font(.caption).foregroundStyle(BotTheme.soft)
+        }
+        .sheet(isPresented: $showingDayCompass) {
+            DayCompassView().environmentObject(store)
+        }
+    }
+
     private var bottomBar: some View {
         HStack(spacing: 12) {
             if step > 0 {
@@ -186,7 +216,7 @@ struct OnboardingView: View {
             }
             Button(action: advance) {
                 HStack {
-                    Text(step == 4 ? "Begin" : "Continue")
+                    Text(step == 5 ? "Begin" : "Continue")
                     Image(systemName: step == 4 ? "checkmark" : "arrow.right")
                 }
                 .font(.headline)
@@ -203,7 +233,7 @@ struct OnboardingView: View {
     }
 
     private func advance() {
-        if step < 4 { step += 1; return }
+        if step < 5 { step += 1; return }
         let label: String
         switch focusArea {
         case "coding": label = "Coding"

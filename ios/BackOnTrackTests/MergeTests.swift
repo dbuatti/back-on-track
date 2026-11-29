@@ -50,4 +50,22 @@ final class MergeTests: XCTestCase {
         let merged = StateMerge.merge(local: local, remote: remote)
         XCTAssertEqual(merged.settings.shelves.first?.items.count, 2)
     }
+
+    func testDayCompassDecisionsUnionByCardId() {
+        var local = AppState()
+        local.settings.dayCompass = DayCompassState(completedAt: 100, decisions: [DayCompassDecision(id: "study", status: "accepted", decidedAt: 100)])
+        var remote = AppState()
+        remote.settings.dayCompass = DayCompassState(completedAt: 200, decisions: [DayCompassDecision(id: "study", status: "dismissed", decidedAt: 200), DayCompassDecision(id: "focus", status: "accepted", decidedAt: 150)])
+        let merged = StateMerge.merge(local: local, remote: remote)
+        XCTAssertEqual(merged.settings.dayCompass?.decisions.count, 2)
+        XCTAssertEqual(merged.settings.dayCompass?.decisions.first(where: { $0.id == "study" })?.status, "dismissed")
+    }
+
+    func testDayCompassNilDoesNotErase() {
+        var local = AppState()
+        local.settings.dayCompass = DayCompassState(completedAt: 100)
+        var remote = AppState()
+        let merged = StateMerge.merge(local: local, remote: remote)
+        XCTAssertNotNil(merged.settings.dayCompass)
+    }
 }

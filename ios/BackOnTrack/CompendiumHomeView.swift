@@ -45,13 +45,13 @@ struct CompendiumHomeView: View {
             }
         }
         .onAppear {
-            if !UserDefaults.standard.bool(forKey: "bot.questionnaireDone")
+            if store.dayCompass.completedAt == nil
                 && !UserDefaults.standard.bool(forKey: "bot.skipQuestionnaire") {
                 showQuestionnaire = true
             }
         }
         .sheet(isPresented: $showQuestionnaire) {
-            DayQuestionnaire()
+            DayCompassView()
                 .environmentObject(store)
         }
         .sheet(isPresented: $showSettings) {
@@ -171,7 +171,7 @@ struct CompendiumHomeView: View {
                                 // Essentials stay put unless the user has
                                 // explicitly unlocked them in Settings.
                                 if card.kind.isEssential && !store.compendium.mode.allowEssentialDrag {
-                                    Haptics.gentle()
+                                    Haptics.locked()
                                     whisper.show("a default. Change it in Settings.")
                                     return
                                 }
@@ -183,10 +183,22 @@ struct CompendiumHomeView: View {
                             }
                     )
                 } else {
-                    // The lifted card leaves a quiet gap in the stack.
+                    // The lifted card leaves a quiet gap in the stack, which
+                    // also gives VoiceOver a place to act on the lifted card.
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .stroke(BotComic.inkFaint, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
                         .frame(height: 80)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(card.title) lifted.")
+                        .accessibilityAction(named: "Drop into deck") {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                store.moveCardToDeck(card.id)
+                                dragging = nil
+                            }
+                        }
+                        .accessibilityAction(named: "Cancel") {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { dragging = nil }
+                        }
                 }
             }
 
@@ -442,7 +454,9 @@ struct DeckFanView: View {
                                 Haptics.gentle()
                             }
                         }
-                        .zIndex(liftedID == card.id ? 200 : Double(cards.count - index))
+                        // Later cards sit on top, as in a real deck; the
+                        // lifted one floats above everything.
+                        .zIndex(liftedID == card.id ? 1000 : Double(index))
                     }
                 }
                 .padding(.leading, 10)
@@ -453,8 +467,12 @@ struct DeckFanView: View {
             .simultaneousGesture(
                 DragGesture()
                     .onChanged { value in
-                        // The fan rolls smoothly; lifting follows the leading
-                        // card so swiping feels like turning the deck.
+                        // A rolled deck settles any lifted card first.
+                        if liftedID != nil {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                liftedID = nil
+                            }
+                        }
                         scrollOffset = value.translation.width
                     }
                     .onEnded { _ in scrollOffset = 0 }
@@ -499,6 +517,7 @@ struct DeckCardView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(lifted ? "\(card.title). Pull out." : "\(card.title) card. Tap to lift.")
+        .accessibilityHint("Double tap to lift. Double tap again to pull out.")
         .accessibilityIdentifier("deck-card-\(lifted ? "expanded-" : "")\(card.id)")
     }
 }
@@ -521,6 +540,7 @@ struct CardPreview: View {
             BotComic.ink.opacity(0.34)
                 .ignoresSafeArea()
                 .onTapGesture(perform: onCancel)
+                .accessibilityAction(named: "Cancel") { onCancel() }
 
             VStack(spacing: 14) {
                 Image(systemName: card.kind.systemImage)
