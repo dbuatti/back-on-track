@@ -109,7 +109,7 @@ struct ZoneView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 12, weight: .bold))
-                    Text("The day")
+                    Text("Back to the day")
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 }
                 .foregroundStyle(BotComic.ink)
@@ -127,6 +127,7 @@ struct ZoneView: View {
                 .padding(.bottom, 2)
             }
             .buttonStyle(ComicPressStyle())
+            .accessibilityIdentifier("zone-back")
 
             Text(card.title)
                 .font(.system(.largeTitle, design: .serif))

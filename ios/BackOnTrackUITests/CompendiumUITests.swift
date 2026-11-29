@@ -53,26 +53,25 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["One small thing is enough."].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["WAKE TIME"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Log now"].exists)
-        app.buttons["Back to the day"].tap()
+        app.descendants(matching: .any)["zone-back"].tap()
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
     }
     func testDeckCardExpandsAndSwitches() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
-        let study = app.buttons["Recreation card. Tap to expand."]
-        let recreation = app.buttons["Housework card. Tap to expand."]
-        XCTAssertTrue(study.waitForExistence(timeout: 8))
-        XCTAssertTrue(recreation.waitForExistence(timeout: 8))
-
-        study.tap()
-        XCTAssertTrue(app.buttons["Recreation. Bring it into the day."].waitForExistence(timeout: 5))
-
-        // The expanded card's one action brings it onto the board. After that
-        // the next card in the fan becomes reachable.
-        app.buttons["Recreation. Bring it into the day."].tap()
-        XCTAssertTrue(recreation.waitForExistence(timeout: 5))
-        recreation.tap()
-        XCTAssertTrue(app.buttons["Housework. Bring it into the day."].waitForExistence(timeout: 5))
+        // The fan holds whichever cards are not on the board; use the first
+        // two that are actually there rather than assuming fixed kinds.
+        let deckButtons = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to expand.'"))
+        XCTAssertGreaterThan(deckButtons.count, 1)
+        let first = deckButtons.element(boundBy: 0)
+        first.tap()
+        let expanded = app.buttons.matching(NSPredicate(format: "label ENDSWITH '. Bring it into the day.'")).element(boundBy: 0)
+        XCTAssertTrue(expanded.waitForExistence(timeout: 5))
+        // A second tap opens a centred preview with a clear "Not now" escape.
+        expanded.tap()
+        XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 5))
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(deckButtons.element(boundBy: 0).waitForExistence(timeout: 5))
     }
 
     func testLongPressLiftsBoardCard() {

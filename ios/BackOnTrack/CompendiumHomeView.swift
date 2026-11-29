@@ -10,6 +10,8 @@ struct CompendiumHomeView: View {
     @State private var dragging: DragState?
     @State private var dragOffset: CGSize = .zero
     @State private var deckDropZoneY: CGFloat = .infinity
+    @State private var holdRegistered = false
+    @State private var previewCard: DayCard?
 
     private struct DragState: Identifiable {
         let cardID: String
@@ -32,15 +34,6 @@ struct CompendiumHomeView: View {
                 .padding(.bottom, 96)
             }
             .background(BotComic.paper.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .foregroundStyle(BotComic.ink)
-                    }
-                    .accessibilityLabel("Make this day yours")
-                }
-            }
             .sheet(isPresented: Binding(
                 get: { !zoneCardID.isEmpty },
                 set: { if !$0 { zoneCardID = "" } }
@@ -54,32 +47,27 @@ struct CompendiumHomeView: View {
             CompendiumSettingsView()
                 .environmentObject(store)
         }
+        .overlay {
+            if let card = previewCard {
+                CardPreview(card: card, onPlace: {
+                    store.placeCard(card.id, at: store.compendium.board.slots.count)
+                    expandedDeckCard = nil
+                    previewCard = nil
+                    Haptics.gentle()
+                    whisper.show("in.")
+                }, onCancel: {
+                    previewCard = nil
+                })
+                .transition(.opacity)
+            }
+        }
         .overlay(alignment: .top) {
             if let drag = dragging {
                 FloatingCard(card: drag.card)
                     .offset(x: dragOffset.width, y: dragOffset.height)
-                    .gesture(
-                        DragGesture()
-                            .onChanged { dragOffset = $0.translation }
-                            .onEnded { value in
-                                let droppedOnDeck = value.location.y > deckDropZoneY
-                                if droppedOnDeck {
-                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                        store.moveCardToDeck(drag.cardID)
-                                        dragging = nil
-                                    }
-                                    Haptics.gentle()
-                                    whisper.show("back in the deck.")
-                                } else {
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                        dragging = nil
-                                    }
-                                }
-                                dragOffset = .zero
-                            }
-                    )
                     .transition(.scale.combined(with: .opacity))
                     .zIndex(300)
+                    .allowsHitTesting(false)
             }
         }
     }
@@ -99,6 +87,16 @@ struct CompendiumHomeView: View {
                 Text("\(cards.count) of \(DayBoard.maxSlots)")
                     .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundStyle(BotComic.inkFaint)
+                Button { showSettings = true } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(BotComic.ink)
+                        .frame(width: 40, height: 40)
+                        .background(BotComic.paperHi, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(BotComic.ink, lineWidth: 1.5))
+                }
+                .buttonStyle(ComicPressStyle())
+                .accessibilityLabel("Make this day yours")
             }
         }
         .padding(.top, 0)
@@ -117,11 +115,51 @@ struct CompendiumHomeView: View {
                     ) {
                         zoneCardID = card.id
                     }
+                    // Hold, then drag in one continuous touch. The drag starts
+                    // from the same finger position, so the card feels picked up.
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                // Once the hold has registered, the card tracks
+                                // the finger directly — one continuous motion.
+                                if holdRegistered {
+                                    withAnimation(.linear(duration: 0.05)) {
+                                        dragOffset = value.translation
+                                    }
+                                }
+                            }
+                            .onEnded { value in
+                                defer { holdRegistered = false }
+                                guard holdRegistered else { return }
+                                let moved = abs(value.translation.width) + abs(value.translation.height) > 8
+                                guard moved else {
+                                    // A pure hold leaves the card lifted, ready
+                                    // for the user to start pulling.
+                                    dragOffset = .zero
+                                    return
+                                }
+                                if value.location.y > deckDropZoneY {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                        store.moveCardToDeck(card.id)
+                                        dragging = nil
+                                    }
+                                    Haptics.gentle()
+                                    whisper.show("back in the deck.")
+                                } else {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                        dragging = nil
+                                    }
+                                }
+                                dragOffset = .zero
+                            }
+                    )
                     .simultaneousGesture(
                         LongPressGesture(minimumDuration: 0.35)
                             .onEnded { _ in
-                                dragging = DragState(cardID: card.id, card: card)
-                                dragOffset = .zero
+                                holdRegistered = true
+                                withAnimation(.easeOut(duration: 0.12)) {
+                                    dragging = DragState(cardID: card.id, card: card)
+                                }
                                 Haptics.gentle()
                             }
                     )
@@ -169,9 +207,6 @@ struct CompendiumHomeView: View {
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
             } else {
-                Text("Tap one to bring it in. Nothing is locked.")
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(BotComic.inkSoft)
                 // Cards fill the full width of the deck; only the top third is
                 // visible, like a real deck seen from above. Tap to lift one.
                 // A fanned deck: cards overlap and the run continues past the
@@ -188,10 +223,17 @@ struct CompendiumHomeView: View {
                                         ? cardWidth * 0.68
                                         : cardWidth,
                                     onExpand: {
-                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                                            expandedDeckCard = expandedDeckCard == card.id ? nil : card.id
+                                        if expandedDeckCard == card.id {
+                                            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                                                previewCard = card
+                                            }
+                                            Haptics.gentle()
+                                        } else {
+                                            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+                                                expandedDeckCard = card.id
+                                            }
+                                            Haptics.gentle()
                                         }
-                                        Haptics.gentle()
                                     },
                                     onPlace: {
                                         store.placeCard(card.id, at: store.compendium.board.slots.count)
@@ -406,7 +448,7 @@ struct DeckCardView: View {
                     .foregroundStyle(BotComic.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                ComicButton("Bring it into the day", systemImage: "plus", face: palette.soft, action: onPlace)
+                ComicButton("Add this card", systemImage: "plus", face: palette.soft, action: onPlace)
             }
         }
         .padding(16)
@@ -420,38 +462,57 @@ struct DeckCardView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(expanded ? "\(card.title). Bring it into the day." : "\(card.title) card. Tap to expand.")
+        .accessibilityIdentifier("deck-card-\(expanded ? "expanded-" : "")\(card.id)")
     }
 }
 
-struct DeckPreview: View {
+/// A centred, medium-sized preview of a deck card. It spins once on arrival,
+/// then settles with a clear gap around it so it reads as a card lifted from
+/// the deck, not a full screen.
+struct CardPreview: View {
     let card: DayCard
     let onPlace: () -> Void
     let onCancel: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spun = false
+
+    private var palette: ZonePalette { BotComic.zone(card.kind) }
+
     var body: some View {
         ZStack {
-            BotComic.ink.opacity(0.35)
+            BotComic.ink.opacity(0.34)
                 .ignoresSafeArea()
                 .onTapGesture(perform: onCancel)
 
-            VStack(spacing: 16) {
+            VStack(spacing: 14) {
                 Image(systemName: card.kind.systemImage)
-                    .font(.system(size: 34, weight: .light))
+                    .font(.system(size: 44, weight: .light))
                     .foregroundStyle(BotComic.ink)
                 ComicKicker(text: card.title, color: BotComic.ink)
                 Text(card.kind.blurb)
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                ComicButton("Bring it into the day", systemImage: "plus", face: BotComic.zone(card.kind).face, action: onPlace)
+                ComicButton("Bring it into the day", systemImage: "plus", face: palette.soft, action: onPlace)
                 Button("Not now", action: onCancel)
                     .font(.system(.footnote, design: .rounded).weight(.semibold))
                     .foregroundStyle(BotComic.inkSoft)
             }
             .padding(22)
-            .frame(maxWidth: 300)
-            .comicPanel(face: BotComic.paperHi, inkX: 7, inkY: 8, keyline: 4, stroke: 3)
+            .frame(width: 280, height: 320)
+            .comicPanel(face: palette.soft, inkX: 7, inkY: 8, keyline: 4, stroke: 3)
+            .rotation3DEffect(
+                .degrees(spun ? 360 : 0),
+                axis: (x: 0, y: 1, z: 0),
+                perspective: 0.7
+            )
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.75)) { spun = true }
+            }
             .padding(28)
         }
     }

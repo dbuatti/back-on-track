@@ -35,6 +35,30 @@ final class CompendiumTests: XCTestCase {
         XCTAssertEqual(CardKind.allCases.filter(\.isEssential), [.morning, .anchors])
     }
 
+    func testArtStylesProduceDistinctPalettes() {
+        let riso = BotComic.zone(.morning, style: .riso)
+        let city = BotComic.zone(.morning, style: .city)
+        let plush = BotComic.zone(.morning, style: .plush)
+        let supplement = BotComic.zone(.morning, style: .supplement)
+        let dominoes = BotComic.zone(.morning, style: .dominoes)
+        let almanac = BotComic.zone(.morning, style: .almanac)
+
+        let faces = [riso, city, plush, supplement, dominoes, almanac].map(\.face)
+        XCTAssertEqual(Set(faces.map { String(describing: $0) }).count, 6,
+                       "Every art pack should give the Morning zone a distinct face")
+    }
+
+    func testEveryCardKindHasAnArtStylePalette() {
+        for kind in CardKind.allCases {
+            for style in ComicArtStyle.allCases {
+                let palette = BotComic.zone(kind, style: style)
+                XCTAssertNotNil(palette.face)
+                XCTAssertNotNil(palette.deep)
+                XCTAssertNotNil(palette.soft)
+            }
+        }
+    }
+
     func testCommunicationsDefaultsToTimer() {
         XCTAssertEqual(card(.communications).progressMode, .timer)
         XCTAssertEqual(card(.focus).progressMode, .timer)
