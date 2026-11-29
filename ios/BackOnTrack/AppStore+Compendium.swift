@@ -52,7 +52,9 @@ extension AppStore {
     /// Puts a card on the board at `index`. When the board is full the card
     /// already there moves to the deck — nothing is lost, and it is undoable
     /// by placing it back.
-    func placeCard(_ id: String, at index: Int) {
+    @discardableResult
+    func placeCard(_ id: String, at index: Int) -> Bool {
+        var placed = false
         updateCompendium { c in
             guard c.cards.contains(where: { $0.id == id }) else { return }
             let isEssential = CardKind(rawValue: id)?.isEssential == true
@@ -66,7 +68,9 @@ extension AppStore {
             c.board.slots = slots
             c.board.lastManuallyReorderedAt = Date().timeIntervalSince1970
             if let idx = c.cards.firstIndex(where: { $0.id == id }) { c.cards[idx].enabled = true }
+            placed = true
         }
+        return placed
     }
 
     func moveCardToDeck(_ id: String) {

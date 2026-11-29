@@ -5,7 +5,7 @@ final class CompendiumUITests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-bot.localOnly", "YES", "-bot.onboardingComplete", "YES", "-bot.skipQuestionnaire", "YES"]
+        app.launchArguments = ["-bot.localOnly", "YES", "-bot.onboardingComplete", "YES", "-bot.skipQuestionnaire", "YES", "-bot.freshBoard"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         // Past 18:00 the app deliberately flips to wind-down. Force a day-mode
@@ -88,12 +88,16 @@ final class CompendiumUITests: XCTestCase {
             let deckCard = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to lift.'")).element(boundBy: 0)
             XCTAssertTrue(deckCard.waitForExistence(timeout: 8))
             deckCard.tap()
-            let add = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Bring it into the day.'")).element(boundBy: 0)
+            let lifted = app.buttons.matching(NSPredicate(format: "label ENDSWITH '. Pull out.'")).element(boundBy: 0)
+            XCTAssertTrue(lifted.waitForExistence(timeout: 5))
+            lifted.tap()
+            let add = app.buttons.matching(NSPredicate(format: "label == 'Add this card' OR label == 'Bring it into the day'")).element(boundBy: 0)
             XCTAssertTrue(add.waitForExistence(timeout: 5))
             add.tap()
-            for id in ["study", "focus", "communications", "addiction", "recreation"] {
+            Thread.sleep(forTimeInterval: 0.8)
+            for id in ["addiction", "study", "focus", "communications", "recreation"] {
                 let candidate = app.descendants(matching: .any)["board-card-" + id]
-                if candidate.waitForExistence(timeout: 2) { target = candidate; break }
+                if candidate.waitForExistence(timeout: 4) { target = candidate; break }
             }
         }
         guard let card = target else {

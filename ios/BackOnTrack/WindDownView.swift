@@ -43,7 +43,7 @@ struct WindDownView: View {
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(BotTheme.evening.opacity(0.12), lineWidth: 1))
                     .shadow(color: BotTheme.evening.opacity(0.08), radius: 16, x: 0, y: 8)
 
-                    if let rec = store.state.days[todayKey()], rec.bedTime != nil || rec.wakeTime != nil {
+                    if let rec = store.state.days[sleepDayKey()], rec.bedTime != nil || rec.wakeTime != nil {
                         lastNightCard(rec)
                     }
 
@@ -53,14 +53,14 @@ struct WindDownView: View {
                             title: "Bedtime",
                             systemImage: "bed.double",
                             date: $bedDate,
-                            value: store.state.days[todayKey()]?.bedTime,
+                            value: store.state.days[sleepDayKey()]?.bedTime,
                             action: logBedNow
                         )
                         timeCard(
                             title: "Wake time",
                             systemImage: "sunrise",
                             date: $wakeDate,
-                            value: store.state.days[todayKey()]?.wakeTime,
+                            value: store.state.days[sleepDayKey()]?.wakeTime,
                             action: logWakeNow
                         )
                     }
@@ -184,9 +184,11 @@ struct WindDownView: View {
     }
 
     private func load() {
+        let key = sleepDayKey()
+        let sleep = store.state.days[key] ?? DayRecord.empty(key)
         let rec = store.state.days[todayKey()] ?? DayRecord.empty(todayKey())
-        bedDate = date(from: rec.bedTime) ?? bedDate
-        wakeDate = date(from: rec.wakeTime) ?? wakeDate
+        bedDate = date(from: sleep.bedTime) ?? bedDate
+        wakeDate = date(from: sleep.wakeTime) ?? wakeDate
         mood = rec.mood ?? "okay"
         note = rec.note
     }
@@ -207,13 +209,17 @@ struct WindDownView: View {
 
     private func saveBedDate() {
         ensureDay()
-        store.state.days[todayKey()]?.bedTime = timeString(bedDate)
+        let key = sleepDayKey(for: bedDate)
+        if store.state.days[key] == nil { store.state.days[key] = DayRecord.empty(key) }
+        store.state.days[key]?.bedTime = timeString(bedDate)
         store.save()
     }
 
     private func saveWakeDate() {
         ensureDay()
-        store.state.days[todayKey()]?.wakeTime = timeString(wakeDate)
+        let key = sleepDayKey(for: wakeDate)
+        if store.state.days[key] == nil { store.state.days[key] = DayRecord.empty(key) }
+        store.state.days[key]?.wakeTime = timeString(wakeDate)
         store.save()
     }
 

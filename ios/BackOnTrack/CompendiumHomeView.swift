@@ -11,6 +11,9 @@ struct CompendiumHomeView: View {
     @State private var dragging: DragState?
     @State private var dragLocation: CGPoint = .zero
     @State private var dragVelocity: CGSize = .zero
+    @State private var grabOffset: CGSize = .zero
+    @State private var pressedID: String?
+    @State private var settling = false
     @State private var cardFrames: [String: CGRect] = [:]
     @State private var deckFrame: CGRect = .zero
     @State private var deckHighlighted = false
@@ -74,13 +77,13 @@ struct CompendiumHomeView: View {
                     Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 260_000_000)
                         withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                            store.placeCard(card.id, at: store.compendium.board.slots.count)
+                            let placed = store.placeCard(card.id, at: store.compendium.board.slots.count)
                             expandedDeckCard = nil
                             previewCard = nil
                             previewSpin = 0
+                            if placed { Haptics.gentle(); whisper.show("in.") }
+                            else { whisper.show("three cards is the table. Take one out first.") }
                         }
-                        Haptics.gentle()
-                        whisper.show("in.")
                     }
                 }, onCancel: {
                     withAnimation(.easeInOut(duration: 0.26)) { previewSpin = 360 }
@@ -98,15 +101,16 @@ struct CompendiumHomeView: View {
                 .zIndex(400)
             }
         }
-        // Render the held card at the finger's last position. The gesture
+        // Render the held card at the finger's position, offset by where the
+        // finger first grabbed it, so it never jumps on lift. The gesture
         // itself lives on the board card so it owns the touch end-to-end.
         .overlay {
             GeometryReader { geo in
                 if let drag = dragging {
-                    FloatingCard(card: drag.card, velocity: dragVelocity)
-                        .position(x: dragLocation.x - geo.frame(in: .global).minX,
-                                  y: dragLocation.y - geo.frame(in: .global).minY)
-                        .transition(.scale.combined(with: .opacity))
+                    let origin = geo.frame(in: .global).origin
+                    FloatingCard(card: drag.card, velocity: dragVelocity, settling: settling)
+                        .position(x: dragLocation.x + grabOffset.width - origin.x,
+                                  y: dragLocation.y + grabOffset.height - origin.y)
                         .zIndex(300)
                         .allowsHitTesting(false)
                 }
@@ -164,6 +168,8 @@ struct CompendiumHomeView: View {
                     })
                     .rotationEffect(.degrees(shakeCardID == card.id ? 3 : 0))
                     .animation(.linear(duration: 0.06).repeatCount(3, autoreverses: true), value: shakeCardID)
+                    .scaleEffect(pressedID == card.id && dragging == nil ? 0.985 : 1)
+                    .animation(.easeOut(duration: 0.09), value: pressedID)
                     // The long press ARMS the lift; the drag TRACKS the finger
                     // once lifted. Both live on the card so the touch is owned
                     // end-to-end and nothing leaks through to the zone button.
@@ -183,9 +189,21 @@ struct CompendiumHomeView: View {
                                     return
                                 }
                                 suppressTapID = card.id
-                                dragLocation = cardFrames[card.id].map {
-                                    CGPoint(x: $0.midX, y: $0.midY)
-                                } ?? .zero
+                                // Keep the card where it was grabbed. A
+                                // stationary hold has no drag position yet, so
+                                // fall back to the card's own centre.
+                                if let frame = cardFrames[card.id] {
+                                    if dragLocation == .zero {
+                                        dragLocation = CGPoint(x: frame.midX, y: frame.midY)
+                                    }
+                                    grabOffset = CGSize(
+                                        width: frame.midX - dragLocation.x,
+                                        height: frame.midY - dragLocation.y
+                                    )
+                                } else {
+                                    grabOffset = .zero
+                                }
+                                settling = false
                                 withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
                                     dragging = DragState(cardID: card.id, card: card)
                                 }
@@ -193,20 +211,49 @@ struct CompendiumHomeView: View {
                             }
                     )
                     .gesture(
-                        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                        DragGesture(minimumDistance: 0, coordinateSpace: .global)
                             .onChanged { value in
+                                if dragging == nil {
+                                    if pressedID != card.id { Haptics.tap() }
+                                    pressedID = card.id
+                                    dragLocation = value.location
+                                    return
+                                }
                                 guard dragging?.cardID == card.id else { return }
                                 dragLocation = value.location
-                                dragVelocity = value.velocity
+                                withAnimation(.linear(duration: 0.12)) {
+                                    dragVelocity = value.velocity
+                                }
                                 let inside = deckFrame.insetBy(dx: -12, dy: -12).contains(value.location)
                                 if inside != enteredDeck {
                                     enteredDeck = inside
                                     if inside { Haptics.tap() }
                                 }
                                 withAnimation(.linear(duration: 0.08)) { deckHighlighted = inside }
+                                // Let the tilt settle when the finger pauses.
+                                let velocity = value.velocity
+                                Task { @MainActor in
+                                    try? await Task.sleep(nanoseconds: 90_000_000)
+                                    if dragging != nil, value.velocity == velocity {
+                                        withAnimation(.easeOut(duration: 0.18)) {
+                                            dragVelocity = .zero
+                                        }
+                                    }
+                                }
                             }
                             .onEnded { value in
-                                guard dragging?.cardID == card.id else { return }
+                                pressedID = nil
+                                guard dragging?.cardID == card.id else {
+                                    // A quick tap opens the zone. The gesture
+                                    // owns the touch, so the Button action
+                                    // may not fire on its own.
+                                    if suppressTapID != card.id,
+                                       abs(value.translation.width) < 10,
+                                       abs(value.translation.height) < 10 {
+                                        zoneCardID = card.id
+                                    }
+                                    return
+                                }
                                 let inside = deckFrame.insetBy(dx: -12, dy: -12).contains(value.location)
                                 if inside {
                                     withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
@@ -216,15 +263,20 @@ struct CompendiumHomeView: View {
                                     Haptics.drop()
                                     whisper.show("back in the deck.")
                                 } else {
-                                    if let origin = cardFrames[card.id] {
-                                        withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
-                                            dragLocation = CGPoint(x: origin.midX, y: origin.midY)
+                                    // Settle back into the card's slot with a
+                                    // soft overshoot, then release the held view.
+                                    if let frame = cardFrames[card.id] {
+                                        withAnimation(.spring(response: 0.34, dampingFraction: 0.70)) {
+                                            dragLocation = CGPoint(x: frame.midX, y: frame.midY)
+                                            grabOffset = .zero
+                                            settling = true
                                         }
                                     }
                                     Task { @MainActor in
-                                        try? await Task.sleep(nanoseconds: 650_000_000)
-                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                        try? await Task.sleep(nanoseconds: 420_000_000)
+                                        withAnimation(.easeOut(duration: 0.18)) {
                                             dragging = nil
+                                            settling = false
                                         }
                                         Haptics.tap()
                                     }
@@ -238,10 +290,6 @@ struct CompendiumHomeView: View {
                             }
                     )
                     .opacity(dragging?.cardID == card.id ? 0 : 1)
-                    .onTapGesture {
-                        guard suppressTapID != card.id else { return }
-                        zoneCardID = card.id
-                    }
                     .overlay(alignment: .center) {
                         if dragging?.cardID == card.id {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -366,6 +414,7 @@ struct CompendiumHomeView: View {
 struct FloatingCard: View {
     let card: DayCard
     var velocity: CGSize = .zero
+    var settling: Bool = false
 
     private var tilt: Double {
         max(-6, min(6, Double(velocity.width) * 0.04))
@@ -385,9 +434,12 @@ struct FloatingCard: View {
         .padding(12)
         .frame(width: 210, height: 72, alignment: .top)
         .comicPanel(face: BotComic.zone(card.kind).face, inkX: 4, inkY: 5)
-        .shadow(color: BotComic.ink.opacity(0.30), radius: 22, x: 0, y: 12)
-        .rotationEffect(.degrees(tilt))
-        .opacity(0.96)
+        .shadow(color: BotComic.ink.opacity(settling ? 0.18 : 0.30),
+                radius: settling ? 12 : 22, x: 0, y: settling ? 6 : 12)
+        .rotationEffect(.degrees(settling ? 0 : tilt))
+        .scaleEffect(settling ? 0.96 : 1)
+        .opacity(settling ? 0.82 : 0.96)
+        .animation(.spring(response: 0.34, dampingFraction: 0.70), value: settling)
         .accessibilityIdentifier("floating-card-\(card.id)")
         .allowsHitTesting(false)
     }

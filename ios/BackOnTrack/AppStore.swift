@@ -101,6 +101,21 @@ final class AppStore: ObservableObject {
             UserDefaults.standard.set(true, forKey: "bot.compendiumCommTimerV1")
             persistLocal()
         }
+        // Existing installs had a full five-card board. The new rhythm starts
+        // with only the two essentials; the rest wait in the deck to be loaded
+        // in whenever the user wants them. Nothing is deleted.
+        if !UserDefaults.standard.bool(forKey: "bot.compendiumFreshBoardV2")
+            || ProcessInfo.processInfo.arguments.contains("-bot.freshBoard") {
+            var c = state.settings.compendium ?? .default
+            let essentials = CardKind.allCases.filter(\.isEssential).map(\.rawValue)
+            for id in c.board.slots where !essentials.contains(id) {
+                if !c.board.deck.contains(id) { c.board.deck.append(id) }
+            }
+            c.board.slots = essentials
+            state.settings.compendium = c
+            UserDefaults.standard.set(true, forKey: "bot.compendiumFreshBoardV2")
+            persistLocal()
+        }
         isReady = true
         hasBootstrapped = true
     }

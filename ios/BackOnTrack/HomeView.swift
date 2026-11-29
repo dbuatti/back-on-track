@@ -311,3 +311,15 @@ func todayKey() -> String {
     f.dateFormat = "yyyy-MM-dd"
     return f.string(from: Date())
 }
+
+/// A bedtime after midnight belongs to the previous night. Logging at 00:30
+/// should complete 2026-11-28's sleep, not overwrite 2026-11-29's.
+func sleepDayKey(for date: Date = Date(), calendar: Calendar = .current) -> String {
+    let hour = calendar.component(.hour, from: date)
+    let effective = hour < 4 ? calendar.date(byAdding: .day, value: -1, to: date) ?? date : date
+    let f = DateFormatter()
+    f.dateFormat = "yyyy-MM-dd"
+    f.calendar = calendar
+    f.timeZone = calendar.timeZone
+    return f.string(from: effective)
+}

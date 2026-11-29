@@ -38,6 +38,19 @@ final class CompendiumTests: XCTestCase {
         XCTAssertTrue(Set(c.board.slots.prefix(2)).isSuperset(of: ["morning", "anchors"]))
     }
 
+    func testSleepDayBelongsToPreviousNightBeforeFour() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let afterMidnight = cal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 1, minute: 30))!
+        XCTAssertEqual(sleepDayKey(for: afterMidnight, calendar: cal), "2026-11-28")
+
+        let evening = cal.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 23, minute: 10))!
+        XCTAssertEqual(sleepDayKey(for: evening, calendar: cal), "2026-11-28")
+
+        let morning = cal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 7, minute: 0))!
+        XCTAssertEqual(sleepDayKey(for: morning, calendar: cal), "2026-11-29")
+    }
+
     func testUrgeCheckIsOnByDefault() {
         XCTAssertTrue(ModeState().askUrgeFirst)
         let decoded = try? JSONDecoder().decode(ModeState.self, from: Data("{}".utf8))
