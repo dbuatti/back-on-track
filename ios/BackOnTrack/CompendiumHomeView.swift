@@ -7,6 +7,15 @@ struct CompendiumHomeView: View {
     @State private var showSettings = false
     @State private var zoneCardID = ""
     @State private var expandedDeckCard: String?
+    @State private var dragging: DragState?
+    @State private var dragOffset: CGSize = .zero
+    @State private var deckDropZoneY: CGFloat = .infinity
+
+    private struct DragState: Identifiable {
+        let cardID: String
+        let card: DayCard
+        var id: String { cardID }
+    }
 
     private var cards: [DayCard] { store.displayOrder() }
 
@@ -19,6 +28,7 @@ struct CompendiumHomeView: View {
                     deck
                 }
                 .padding(.horizontal, 18)
+                .padding(.top, -8)
                 .padding(.bottom, 96)
             }
             .background(BotComic.paper.ignoresSafeArea())
@@ -43,6 +53,34 @@ struct CompendiumHomeView: View {
         .sheet(isPresented: $showSettings) {
             CompendiumSettingsView()
                 .environmentObject(store)
+        }
+        .overlay(alignment: .top) {
+            if let drag = dragging {
+                FloatingCard(card: drag.card)
+                    .offset(x: dragOffset.width, y: dragOffset.height)
+                    .gesture(
+                        DragGesture()
+                            .onChanged { dragOffset = $0.translation }
+                            .onEnded { value in
+                                let droppedOnDeck = value.location.y > deckDropZoneY
+                                if droppedOnDeck {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                        store.moveCardToDeck(drag.cardID)
+                                        dragging = nil
+                                    }
+                                    Haptics.gentle()
+                                    whisper.show("back in the deck.")
+                                } else {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                        dragging = nil
+                                    }
+                                }
+                                dragOffset = .zero
+                            }
+                    )
+                    .transition(.scale.combined(with: .opacity))
+                    .zIndex(300)
+            }
         }
     }
 
@@ -71,12 +109,27 @@ struct CompendiumHomeView: View {
     private var board: some View {
         VStack(spacing: 14) {
             ForEach(cards) { card in
-                ZoneCardView(
-                    card: card,
-                    progress: store.progress(for: card),
-                    palette: BotComic.zone(card.kind)
-                ) {
-                    zoneCardID = card.id
+                if dragging?.cardID != card.id {
+                    ZoneCardView(
+                        card: card,
+                        progress: store.progress(for: card),
+                        palette: BotComic.zone(card.kind)
+                    ) {
+                        zoneCardID = card.id
+                    }
+                    .simultaneousGesture(
+                        LongPressGesture(minimumDuration: 0.35)
+                            .onEnded { _ in
+                                dragging = DragState(cardID: card.id, card: card)
+                                dragOffset = .zero
+                                Haptics.gentle()
+                            }
+                    )
+                } else {
+                    // The lifted card leaves a quiet gap in the stack.
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(BotComic.inkFaint, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                        .frame(height: 80)
                 }
             }
 
@@ -121,10 +174,12 @@ struct CompendiumHomeView: View {
                     .foregroundStyle(BotComic.inkSoft)
                 // Cards fill the full width of the deck; only the top third is
                 // visible, like a real deck seen from above. Tap to lift one.
+                // A fanned deck: cards overlap and the run continues past the
+                // right edge, so you always see a sliver of the next card.
                 GeometryReader { geo in
-                    let cardWidth = geo.size.width - 24
+                    let cardWidth = geo.size.width + 18
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 14) {
+                        HStack(spacing: -cardWidth + 92) {
                             ForEach(store.compendium.deckCards) { card in
                                 DeckCardView(
                                     card: card,
@@ -143,9 +198,11 @@ struct CompendiumHomeView: View {
                                         Haptics.gentle()
                                     }
                                 }
+                                .zIndex(expandedDeckCard == card.id ? 200 : 0)
                             }
                         }
-                        .padding(.horizontal, 12)
+                        .padding(.leading, 12)
+                        .padding(.trailing, 40)
                         .padding(.bottom, 8)
                     }
                     .scrollClipDisabled()
@@ -154,9 +211,14 @@ struct CompendiumHomeView: View {
             }
         }
         .padding(.top, 4)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { deckDropZoneY = geo.frame(in: .global).minY }
+                    .onChange(of: geo.frame(in: .global).minY) { _, y in deckDropZoneY = y }
+            }
+        }
     }
-
-    // MARK: Footer
 
     // MARK: Actions
 
@@ -171,6 +233,31 @@ struct CompendiumHomeView: View {
         let f = DateFormatter()
         f.dateStyle = .full
         return f.string(from: Date())
+    }
+}
+
+// MARK: - Floating card
+
+/// The lifted, smaller version of a board card while it is being dragged.
+struct FloatingCard: View {
+    let card: DayCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: card.kind.systemImage)
+                    .font(.system(size: 18, weight: .semibold))
+                ComicKicker(text: card.title, color: BotComic.ink.opacity(0.8))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(width: 200, height: 64, alignment: .leading)
+        .comicPanel(face: BotComic.zone(card.kind).face, inkX: 5, inkY: 6)
+        .shadow(color: BotComic.ink.opacity(0.28), radius: 18, x: 0, y: 10)
+        .rotationEffect(.degrees(-3))
+        .opacity(0.95)
+        .allowsHitTesting(true)
     }
 }
 
