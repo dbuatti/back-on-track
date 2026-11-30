@@ -247,6 +247,7 @@ struct ZoneView: View {
                         .foregroundStyle(BotComic.inkSoft)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if let urlString = item.url, let url = URL(string: urlString) {
                 Link(destination: url) {
