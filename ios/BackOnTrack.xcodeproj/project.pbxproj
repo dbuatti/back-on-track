@@ -18,6 +18,7 @@
 		229DC938536F541D8CB349DF /* AppStore+Compendium.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF07FA8FC50C2E9247E483F /* AppStore+Compendium.swift */; };
 		27940C1FB0C5BFA2274E7A2C /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3280F3621456DEB1A2AF389 /* AppStore.swift */; };
 		282354AFB8A6F3D146811524 /* HealthSummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6841C130C2EF7D4AE20754CA /* HealthSummaryCard.swift */; };
+		29E660E9A68E7A6A4E6B60C6 /* DragDropTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 649D28B7956DF80DB1146B84 /* DragDropTests.swift */; };
 		2B21F0F5FED74CA33F63BC73 /* SupabaseManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB9DF4C394D135EEC66E7CD /* SupabaseManager.swift */; };
 		2E51D18661056591E55196B1 /* WindDownModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C80AB87F21897E465773ED /* WindDownModeView.swift */; };
 		33BBA7F96CDAF9229264DD70 /* ProgramTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF57AB8C8B0F9CB1168842C1 /* ProgramTests.swift */; };
@@ -93,6 +94,7 @@
 		428B0C91AD0027A9A826FC2D /* DayCompass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayCompass.swift; sourceTree = "<group>"; };
 		4E6C9F462A3F97D00BB94833 /* ProgramEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramEngine.swift; sourceTree = "<group>"; };
 		559A11358AC1D6067046DCD0 /* PersonalizationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalizationView.swift; sourceTree = "<group>"; };
+		649D28B7956DF80DB1146B84 /* DragDropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragDropTests.swift; sourceTree = "<group>"; };
 		66E3BDBE3821AD47842B48B3 /* BackupCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCard.swift; sourceTree = "<group>"; };
 		6841C130C2EF7D4AE20754CA /* HealthSummaryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSummaryCard.swift; sourceTree = "<group>"; };
 		6F55DC4EE3CD6E927097C33F /* DoneForTodayCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoneForTodayCard.swift; sourceTree = "<group>"; };
@@ -214,6 +216,7 @@
 			isa = PBXGroup;
 			children = (
 				89CEF2D2054141CE89E09180 /* CompendiumTests.swift */,
+				649D28B7956DF80DB1146B84 /* DragDropTests.swift */,
 				92C288B94613307057DD6E63 /* MergeTests.swift */,
 				FC37B25D87AC935AC33AF7E8 /* ModelTests.swift */,
 				CF57AB8C8B0F9CB1168842C1 /* ProgramTests.swift */,
@@ -410,6 +413,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				04A6645EB1A43A5BE122F851 /* CompendiumTests.swift in Sources */,
+				29E660E9A68E7A6A4E6B60C6 /* DragDropTests.swift in Sources */,
 				AE2783D9CD8C457BF3BFBF1C /* MergeTests.swift in Sources */,
 				34059A918D941B23033DC79A /* ModelTests.swift in Sources */,
 				33BBA7F96CDAF9229264DD70 /* ProgramTests.swift in Sources */,
