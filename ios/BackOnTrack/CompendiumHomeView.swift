@@ -258,8 +258,10 @@ struct CompendiumHomeView: View {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
                 previewProgress = 1
             }
-            withAnimation(.easeInOut(duration: 0.55)) {
-                previewSpin = 180
+            // A full turn: the card shows its back mid-flip, then lands
+            // front-facing so the text stays readable.
+            withAnimation(.easeInOut(duration: 0.65)) {
+                previewSpin = 360
             }
         }
         Haptics.gentle()
@@ -269,7 +271,7 @@ struct CompendiumHomeView: View {
     /// slot, then hand the card back to its lifted state in the fan.
     private func cancelPreview(_ card: DayCard) {
         withAnimation(.easeInOut(duration: 0.34)) {
-            previewSpin = 360
+            previewSpin = 720
         }
         withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
             previewProgress = 0
@@ -287,7 +289,7 @@ struct CompendiumHomeView: View {
 
     /// Turns the card over once more, then commits it to the board.
     private func placePreview(_ card: DayCard) {
-        withAnimation(.easeInOut(duration: 0.28)) { previewSpin = 360 }
+        withAnimation(.easeInOut(duration: 0.28)) { previewSpin = 720 }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 260_000_000)
             withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
@@ -450,6 +452,7 @@ struct CompendiumHomeView: View {
                 DeckFanView(
                     cards: store.compendium.deckCards,
                     liftedID: $expandedDeckCard,
+                    previewID: previewCard?.id,
                     highlighted: targetIsDeck,
                     onLift: { card in liftCard(card, fromDeck: true) },
                     onTrack: { value, card in trackDrag(value, card: card, fromDeck: true) },
@@ -649,13 +652,13 @@ private enum FanMetrics {
     /// How much one card covers the next. Larger = tighter deck.
     static let overlap: CGFloat = 104
     /// Degrees of lean per point of distance from the fan's centre.
-    static let leanPerPoint: CGFloat = 0.055
+    static let leanPerPoint: CGFloat = 0.042
     /// Cap on a card's lean, in degrees.
-    static let maxLean: CGFloat = 7
+    static let maxLean: CGFloat = 5
     /// Points of lift per point of distance from centre.
-    static let arcPerPoint: CGFloat = 0.035
+    static let arcPerPoint: CGFloat = 0.022
     /// Cap on the fan's vertical arc, in points.
-    static let maxArc: CGFloat = 14
+    static let maxArc: CGFloat = 9
     /// How much cards shrink toward the edges (0...1 scale reduction at cap).
     static let edgeShrink: CGFloat = 0.04
 }
@@ -663,6 +666,7 @@ private enum FanMetrics {
 struct DeckFanView: View {
     let cards: [DayCard]
     @Binding var liftedID: String?
+    var previewID: String? = nil
     var highlighted: Bool = false
     var onLift: (DayCard) -> Void = { _ in }
     var onTrack: (DragGesture.Value, DayCard) -> Void = { _, _ in }
@@ -690,6 +694,9 @@ struct DeckFanView: View {
                                 containerWidth: container.size.width,
                                 reduceMotion: reduceMotion
                             )
+                            // The source card leaves a gap while its preview
+                            // is out, so it reads as pulled from the deck.
+                            .opacity(previewID == card.id ? 0 : 1)
                             .background(GeometryReader { cardGeo in
                                 Color.clear.preference(key: DeckCardFrameKey.self,
                                                       value: [card.id: cardGeo.frame(in: .global)])

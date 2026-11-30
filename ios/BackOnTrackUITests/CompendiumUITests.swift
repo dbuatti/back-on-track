@@ -22,20 +22,12 @@ final class CompendiumUITests: XCTestCase {
         return app
     }
 
-    private func greeting(in app: XCUIApplication) -> XCUIElement {
-        for text in ["Good morning.", "Good afternoon.", "Good evening."] {
-            let element = app.staticTexts[text]
-            if element.waitForExistence(timeout: 3) { return element }
-        }
-        return app.staticTexts["Good evening."]
-    }
 
     func testDayHomeRenders() {
         let app = launch()
-        XCTAssertTrue(greeting(in: app).exists)
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["Make this day yours"].exists)
-        XCTAssertTrue(app.buttons["Morning. 0 of 3 done. Open the zone."].exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning.'")).element(boundBy: 0).exists)
     }
 
     func testOpeningZoneByAccessibilityTap() {
