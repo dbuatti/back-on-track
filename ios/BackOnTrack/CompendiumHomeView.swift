@@ -706,9 +706,9 @@ struct DeckFanView: View {
                                     .onEnded { _ in onLift(card) }
                             )
                             .gesture(
-                                DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                                    .onChanged { value in onTrack(value, card) }
-                                    .onEnded { value in onDragEnd(value, card) }
+                                DragGesture(minimumDistance: liftedID == card.id ? 400 : 8, coordinateSpace: .global)
+                                    .onChanged { value in if liftedID != card.id { onTrack(value, card) } }
+                                    .onEnded { value in if liftedID != card.id { onDragEnd(value, card) } }
                             )
                             .onTapGesture {
                                 if liftedID == card.id {
