@@ -22,6 +22,8 @@ struct CompendiumHomeView: View {
     @State private var shakeCardID: String?
     @State private var suppressTapID: String?
     @State private var previewCard: DayCard?
+    @State private var previewOrigin: CGPoint = .zero
+    @State private var previewProgress: CGFloat = 0
     @State private var previewSpin: Double = 0
 
     private struct DragState: Identifiable {
@@ -201,35 +203,25 @@ struct CompendiumHomeView: View {
                 .environmentObject(whisper)
         }
         .overlay {
-            if let card = previewCard {
-                CardPreview(card: card, spin: $previewSpin, onPlace: {
-                    withAnimation(.easeInOut(duration: 0.28)) { previewSpin = 180 }
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 260_000_000)
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                            let placed = store.placeCard(card.id, at: store.compendium.board.slots.count)
-                            expandedDeckCard = nil
-                            previewCard = nil
-                            previewSpin = 0
-                            if placed { Haptics.gentle(); whisper.show("in.") }
-                            else { whisper.show("three cards is the table. Take one out first.") }
-                        }
-                    }
-                }, onCancel: {
-                    withAnimation(.easeInOut(duration: 0.26)) { previewSpin = 360 }
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 240_000_000)
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                            previewCard = nil
-                            expandedDeckCard = card.id
-                            previewSpin = 0
-                        }
-                        Haptics.tap()
-                    }
-                })
-                .transition(.opacity)
-                .zIndex(400)
+            GeometryReader { geo in
+                if let card = previewCard {
+                    let centre = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+                    let globalOrigin = geo.frame(in: .global).origin
+                    CardPreview(
+                        card: card,
+                        origin: CGPoint(x: previewOrigin.x - globalOrigin.x,
+                                        y: previewOrigin.y - globalOrigin.y),
+                        centre: centre,
+                        progress: previewProgress,
+                        spin: previewSpin,
+                        onPlace: { placePreview(card) },
+                        onCancel: { cancelPreview(card) }
+                    )
+                    .zIndex(400)
+                }
             }
+            .ignoresSafeArea()
+            .allowsHitTesting(previewCard != nil)
         }
         // Render the held card at the finger's position, offset by where the
         // finger first grabbed it, so it never jumps on lift. The gesture
@@ -246,6 +238,67 @@ struct CompendiumHomeView: View {
                 }
             }
             .ignoresSafeArea()
+        }
+    }
+
+    /// Brings the preview in from its deck slot: grow from the source while
+    /// turning over once, then settle centred.
+    private func openPreview(_ card: DayCard) {
+        previewOrigin = deckCardFrames[card.id].map {
+            CGPoint(x: $0.midX, y: $0.midY)
+        } ?? .zero
+        previewProgress = 0
+        previewSpin = 0
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
+            previewCard = card
+        }
+        // Let the insertion land before the turn begins.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
+                previewProgress = 1
+            }
+            withAnimation(.easeInOut(duration: 0.55)) {
+                previewSpin = 180
+            }
+        }
+        Haptics.gentle()
+    }
+
+    /// Reverses the pull-out: turn upright and shrink back toward the deck
+    /// slot, then hand the card back to its lifted state in the fan.
+    private func cancelPreview(_ card: DayCard) {
+        withAnimation(.easeInOut(duration: 0.34)) {
+            previewSpin = 360
+        }
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+            previewProgress = 0
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 340_000_000)
+            withAnimation(.easeOut(duration: 0.16)) {
+                previewCard = nil
+                expandedDeckCard = card.id
+                previewSpin = 0
+            }
+            Haptics.tap()
+        }
+    }
+
+    /// Turns the card over once more, then commits it to the board.
+    private func placePreview(_ card: DayCard) {
+        withAnimation(.easeInOut(duration: 0.28)) { previewSpin = 360 }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 260_000_000)
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                let placed = store.placeCard(card.id, at: store.compendium.board.slots.count)
+                expandedDeckCard = nil
+                previewCard = nil
+                previewSpin = 0
+                previewProgress = 0
+                if placed { Haptics.gentle(); whisper.show("in.") }
+                else { whisper.show("three cards is the table. Take one out first.") }
+            }
         }
     }
 
@@ -402,20 +455,8 @@ struct CompendiumHomeView: View {
                     onTrack: { value, card in trackDrag(value, card: card, fromDeck: true) },
                     onDragEnd: { value, card in endDrag(value, card: card, fromDeck: true) },
                     onPullOut: { card in
-                        let same = expandedDeckCard == card.id
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
-                            previewCard = card
-                        }
-                        if !same {
-                            // A fresh pull-out: settle first, then turn over.
-                            previewSpin = 0
-                            Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 60_000_000)
-                                withAnimation(.easeInOut(duration: 0.55)) { previewSpin = 180 }
-                            }
-                        }
                         expandedDeckCard = nil
-                        Haptics.gentle()
+                        openPreview(card)
                     }
                 )
                 .frame(height: expandedDeckCard == nil ? 118 : 268)
@@ -741,7 +782,7 @@ struct DeckCardView: View {
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .frame(width: 260, height: 104, alignment: .top)
+            .frame(width: 260, height: lifted ? 178 : 104, alignment: .top)
             .clipped()
             .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
             .comicSpacing(7)
@@ -760,22 +801,32 @@ struct DeckCardView: View {
     }
 }
 
-/// A centred, medium-sized preview of a deck card. It spins once on arrival,
-/// then settles with a clear gap around it so it reads as a card lifted from
-/// the deck, not a full screen.
+/// A centred preview of a deck card. It grows out of the card's own slot in
+/// the deck, turns over once, and settles with a clear gap around it. The
+/// card keeps its full layout at every frame — only its container scales —
+/// so the text never distorts or reads back-to-front.
 struct CardPreview: View {
     let card: DayCard
-    @Binding var spin: Double
+    let origin: CGPoint
+    let centre: CGPoint
+    let progress: CGFloat
+    let spin: Double
     let onPlace: () -> Void
     let onCancel: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var palette: ZonePalette { BotComic.zone(card.kind) }
+    private var scale: CGFloat { 0.36 + 0.64 * progress }
+    private var position: CGPoint {
+        CGPoint(x: origin.x + (centre.x - origin.x) * progress,
+                y: origin.y + (centre.y - origin.y) * progress)
+    }
+    private var scrimOpacity: Double { 0.34 * Double(progress) }
 
     var body: some View {
         ZStack {
-            BotComic.ink.opacity(0.34)
+            BotComic.ink.opacity(scrimOpacity)
                 .ignoresSafeArea()
                 .onTapGesture(perform: onCancel)
                 .accessibilityAction(named: "Cancel") { onCancel() }
@@ -804,7 +855,8 @@ struct CardPreview: View {
                 axis: (x: 0, y: 1, z: 0),
                 perspective: 0.7
             )
-            .padding(28)
+            .scaleEffect(scale)
+            .position(position)
         }
         .gesture(
             DragGesture(minimumDistance: 40)

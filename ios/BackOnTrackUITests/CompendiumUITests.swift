@@ -63,9 +63,10 @@ final class CompendiumUITests: XCTestCase {
         let deckButtons = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to lift.'"))
         XCTAssertGreaterThan(deckButtons.count, 0)
         let first = deckButtons.element(boundBy: 0)
+        let firstID = first.identifier.replacingOccurrences(of: "deck-card-", with: "")
         first.tap()
-        let expanded = app.buttons.matching(NSPredicate(format: "label ENDSWITH '. Pull out.'")).element(boundBy: 0)
-        XCTAssertTrue(expanded.waitForExistence(timeout: 5))
+        let expanded = app.descendants(matching: .any)["deck-card-expanded-" + firstID]
+        XCTAssertTrue(expanded.waitForExistence(timeout: 10))
         // A second tap opens a centred preview with a clear "Not now" escape.
         expanded.tap()
         XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 10))
@@ -87,9 +88,10 @@ final class CompendiumUITests: XCTestCase {
         if target == nil {
             let deckCard = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'card. Tap to lift.'")).element(boundBy: 0)
             XCTAssertTrue(deckCard.waitForExistence(timeout: 8))
+            let deckID = deckCard.identifier.replacingOccurrences(of: "deck-card-", with: "")
             deckCard.tap()
-            let lifted = app.buttons.matching(NSPredicate(format: "label ENDSWITH '. Pull out.'")).element(boundBy: 0)
-            XCTAssertTrue(lifted.waitForExistence(timeout: 5))
+            let lifted = app.descendants(matching: .any)["deck-card-expanded-" + deckID]
+            XCTAssertTrue(lifted.waitForExistence(timeout: 10))
             lifted.tap()
             let add = app.buttons.matching(NSPredicate(format: "label == 'Add this card' OR label == 'Bring it into the day' OR label CONTAINS 'Bring it into the day'")).element(boundBy: 0)
             XCTAssertTrue(add.waitForExistence(timeout: 10))
