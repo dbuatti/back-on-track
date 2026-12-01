@@ -1,24 +1,22 @@
 import SwiftUI
 
-/// The deck, shown as a plain list under a rule. Tap a card
-/// to preview it, then bring it into the day; or hold a strip and drag it
-/// onto the board. Two viewing styles:
+/// The deck, shown as a plain list under a rule. Tap a card to preview it,
+/// then bring it into the day; or hold a card and drag it onto the board.
+/// Two viewing styles:
 /// - compact: strips the same size as the cards on the table
 /// - portrait: full-size portrait cards you swipe through
 struct DeckListView: View {
     let cards: [DayCard]
     let style: String
     let onChoose: (DayCard) -> Void
-    /// Called when a compact strip is held and dragged out of the deck. The
-    /// parent lifts a floating card and tracks the drop on the board.
-    var onDragOut: ((DayCard) -> Void)? = nil
+    /// Called when a card is held and starts moving. Carries the lift point so
+    /// the floating card appears under the finger with no jump.
+    var onDragOut: ((DayCard, CGPoint) -> Void)? = nil
     var onDragChanged: ((CGPoint) -> Void)? = nil
     var onDragEnded: ((DayCard, CGPoint) -> Void)? = nil
+    /// True while a deck card is held. The page uses it to stop scrolling so
+    /// the drag owns the touch from start to finish.
     @Binding var deckDragging: Bool
-    @EnvironmentObject var whisper: WhisperManager
-
-    static func make(cards: [DayCard], style: String, onChoose: @escaping (DayCard) -> Void) -> some View { EmptyView() }
-
 
     var body: some View {
         if style == "portrait" {
@@ -28,8 +26,7 @@ struct DeckListView: View {
         }
     }
 
-    // Compact: a vertical list of table-sized strips. In compact mode a
-    // long-press lifts a strip out so it can be dragged onto the board.
+    // Compact: a vertical list of table-sized strips.
     private var compact: some View {
         VStack(spacing: 8) {
             ForEach(cards) { card in
@@ -46,22 +43,15 @@ struct DeckListView: View {
                 }
                 .buttonStyle(ComicPressStyle())
                 .accessibilityLabel("\(card.title). Preview.")
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: 0.28, maximumDistance: 12)
-                        .onEnded { _ in
-                            deckDragging = true
-                            whisper.show("lifted")
-                            onDragOut?(card)
-                        }
-                )
-                .gesture(
-                    DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                        .onChanged { value in
-                            // Only track once a hold has registered a drag.
-                            if deckDragging { onDragChanged?(value.location) }
-                        }
-                        .onEnded { value in onDragEnded?(card, value.location); whisper.show("dropped") }
-                )
+                .accessibilityIdentifier("deck-card-\(card.id)")
+                .modifier(DeckDragModifier(
+                    card: card,
+                    dragging: $deckDragging,
+                    onLift: onDragOut,
+                    onMove: onDragChanged,
+                    onDrop: onDragEnded
+                ))
+                .background(deckFrameReader(for: card))
             }
         }
     }
@@ -89,11 +79,80 @@ struct DeckListView: View {
                     }
                     .buttonStyle(ComicPressStyle())
                     .accessibilityLabel("\(card.title). Preview.")
+                    .accessibilityIdentifier("deck-card-\(card.id)")
+                    .modifier(DeckDragModifier(
+                        card: card,
+                        dragging: $deckDragging,
+                        onLift: onDragOut,
+                        onMove: onDragChanged,
+                        onDrop: onDragEnded
+                    ))
+                    .background(deckFrameReader(for: card))
                 }
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 8)
         }
         .scrollClipDisabled()
+        .scrollDisabled(deckDragging)
+    }
+
+    private func deckFrameReader(for card: DayCard) -> some View {
+        GeometryReader { geo in
+            Color.clear.preference(
+                key: DeckCardFrameKey.self,
+                value: [card.id: geo.frame(in: .global)]
+            )
+        }
+    }
+}
+
+/// One gesture for "hold, then drag".
+///
+/// A long press and a drag as two separate recognisers fight each other, and
+/// the enclosing `ScrollView` can win the tug of war part way through the move
+/// (the card "nudges" and stops). Here the long press only *arms* the drag,
+/// and the drag itself reports every touch from down to release:
+/// - a quick tap never moves, so the button's own action still opens preview;
+/// - holding arms the drag before any movement;
+/// - the card lifts on the first movement and follows the finger to the drop.
+private struct DeckDragModifier: ViewModifier {
+    let card: DayCard
+    @Binding var dragging: Bool
+    var onLift: ((DayCard, CGPoint) -> Void)?
+    var onMove: ((CGPoint) -> Void)?
+    var onDrop: ((DayCard, CGPoint) -> Void)?
+
+    @State private var armed = false
+    @State private var lifted = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.30, maximumDistance: 30)
+                    .onEnded { _ in armed = true }
+            )
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .onChanged { value in
+                        guard armed else { return }
+                        if !lifted {
+                            lifted = true
+                            dragging = true
+                            Haptics.gentle()
+                            onLift?(card, value.startLocation)
+                        }
+                        onMove?(value.location)
+                    }
+                    .onEnded { value in
+                        if armed, lifted {
+                            onDrop?(card, value.location)
+                        }
+                        armed = false
+                        lifted = false
+                        dragging = false
+                    }
+            )
     }
 }

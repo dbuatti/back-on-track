@@ -46,6 +46,31 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(deckCard.waitForExistence(timeout: 5))
     }
 
+    /// Holding a deck card and dragging it onto the day brings it in.
+    func testHoldDeckCardDragsOntoBoard() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
+
+        let deckCard = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Preview.'")).element(boundBy: 0)
+        XCTAssertTrue(deckCard.waitForExistence(timeout: 8))
+        if !deckCard.isHittable { app.swipeUp() }
+        for _ in 0..<3 where !deckCard.isHittable { app.swipeUp() }
+        XCTAssertTrue(deckCard.isHittable)
+
+        let identifier = deckCard.identifier
+        XCTAssertTrue(identifier.hasPrefix("deck-card-"))
+        let boardID = identifier.replacingOccurrences(of: "deck-card-", with: "board-card-")
+        XCTAssertFalse(app.descendants(matching: .any)[boardID].exists)
+
+        // The day's board sits above the deck.
+        let target = app.windows.element(boundBy: 0)
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.28))
+        deckCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.5, thenDragTo: target)
+
+        XCTAssertTrue(app.descendants(matching: .any)[boardID].waitForExistence(timeout: 8))
+    }
+
     /// A board card can be long-pressed to lift it.
     func testLongPressLiftsBoardCard() {
         let app = XCUIApplication()
@@ -60,6 +85,8 @@ final class CompendiumUITests: XCTestCase {
         // The test hook seeds one chosen card (study) on the board.
         let card = app.descendants(matching: .any)["board-card-study"]
         XCTAssertTrue(card.waitForExistence(timeout: 8))
+        for _ in 0..<3 where !card.isHittable { app.swipeUp() }
+        XCTAssertTrue(card.isHittable)
         card.press(forDuration: 0.6)
         XCTAssertTrue(app.descendants(matching: .any)["floating-card-study"].waitForExistence(timeout: 5))
     }

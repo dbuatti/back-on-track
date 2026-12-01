@@ -11,6 +11,7 @@ struct CompendiumHomeView: View {
     @State private var dragLocation: CGPoint = .zero
     @State private var dragVelocity: CGSize = .zero
     @State private var grabOffset: CGSize = .zero
+    @State private var grabReady = false
     @State private var pressedID: String?
     @State private var settling = false
     @State private var cardFrames: [String: CGRect] = [:]
@@ -66,18 +67,11 @@ struct CompendiumHomeView: View {
             return
         }
         suppressTapID = card.id
-        let sourceFrame = fromDeck ? deckCardFrames[card.id] : cardFrames[card.id]
-        if let frame = sourceFrame {
-            if dragLocation == .zero {
-                dragLocation = CGPoint(x: frame.midX, y: frame.midY)
-            }
-            grabOffset = CGSize(
-                width: frame.midX - dragLocation.x,
-                height: frame.midY - dragLocation.y
-            )
-        } else {
-            grabOffset = .zero
-        }
+        // The long press carries no location, so the grab point is measured
+        // from the first drag event instead (see trackDrag). Never derive it
+        // from the last drag's leftover position.
+        grabReady = false
+        grabOffset = .zero
         settling = false
         withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
             dragging = DragState(cardID: card.id, card: card, fromDeck: fromDeck)
@@ -95,6 +89,18 @@ struct CompendiumHomeView: View {
             return
         }
         guard dragging?.cardID == card.id else { return }
+        if !grabReady {
+            grabReady = true
+            let sourceFrame = fromDeck ? deckCardFrames[card.id] : cardFrames[card.id]
+            if let frame = sourceFrame {
+                // Anchor the card's centre where it sat relative to the finger
+                // at the moment the drag began, but never further than the
+                // card's own bounds (so a touch near the edge cannot fling it).
+                let dx = min(max(value.startLocation.x - frame.midX, -frame.width / 2), frame.width / 2)
+                let dy = min(max(value.startLocation.y - frame.midY, -frame.height / 2), frame.height / 2)
+                grabOffset = CGSize(width: -dx, height: -dy)
+            }
+        }
         dragLocation = value.location
         dragVelocity = value.velocity
         updateDropTarget(value.location)
@@ -176,13 +182,12 @@ struct CompendiumHomeView: View {
                 .padding(.top, -8)
                 .padding(.bottom, 96)
                 .onPreferenceChange(CardFrameKey.self) { cardFrames = $0 }
-                .background {
-                    GeometryReader { geo in
-                        Color.clear.preference(key: DeckFrameKey.self, value: geo.frame(in: .global))
-                    }
-                }
-                .onPreferenceChange(DeckFrameKey.self) { deckFrame = $0 }
+                .onPreferenceChange(DeckCardFrameKey.self) { deckCardFrames = $0 }
             }
+            // A held card must own the touch, so the page must not scroll
+            // underneath it. Without this the ScrollView steals the drag
+            // half way through and the card only nudges.
+            .scrollDisabled(deckDragging || dragging != nil)
             .background(BotComic.paper.ignoresSafeArea())
             .sheet(isPresented: Binding(
                 get: { !zoneCardID.isEmpty },
@@ -244,8 +249,10 @@ struct CompendiumHomeView: View {
                         .allowsHitTesting(false)
                 }
                 if let card = deckDragCard {
-                    FloatingCard(card: card, velocity: dragVelocity, settling: settling)
-                        .position(x: dragLocation.x, y: dragLocation.y)
+                    let origin = geo.frame(in: .global).origin
+                    FloatingCard(card: card, velocity: dragVelocity, settling: false)
+                        .position(x: dragLocation.x - origin.x,
+                                  y: dragLocation.y - origin.y)
                         .zIndex(300)
                         .allowsHitTesting(false)
                 }
@@ -466,13 +473,30 @@ struct CompendiumHomeView: View {
                     cards: store.compendium.deckCards,
                     style: store.compendium.mode.deckStyle,
                     onChoose: { openPreview($0) },
-                    onDragOut: { card in deckDragCard = card; whisper.show("lifted") },
-                    onDragChanged: { location in dragLocation = location },
+                    onDragOut: { card, location in
+                        deckDragCard = card
+                        dragLocation = location
+                        targetSlotID = nil
+                        targetIsDeck = true
+                    },
+                    onDragChanged: { location in
+                        dragLocation = location
+                        updateDropTarget(location)
+                    },
                     onDragEnded: { card, location in endDeckDrag(card, at: location) },
                     deckDragging: $deckDragging
                 )
             }
         }
+        // The deck's own frame, so "dropped on the board" can be told apart
+        // from "dropped back into the deck". Measured on the deck alone: the
+        // whole page's frame would contain every drop.
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: DeckFrameKey.self, value: geo.frame(in: .global))
+            }
+        }
+        .onPreferenceChange(DeckFrameKey.self) { deckFrame = $0 }
     }
 
     // MARK: Actions
@@ -487,15 +511,28 @@ struct CompendiumHomeView: View {
     }
 
     private func endDeckDrag(_ card: DayCard, at location: CGPoint) {
-        deckDragCard = nil; whisper.show("dropped")
-        // Dropped onto the board area (not back into the deck) → bring in.
-        if !deckFrame.insetBy(dx: -12, dy: -12).contains(location) {
-            if store.placeCard(card.id, at: store.compendium.board.slots.count) {
-                Haptics.drop()
-                whisper.show("in.")
-            } else {
-                whisper.show("three cards is the table. Take one out first.")
-            }
+        deckDragCard = nil
+        deckDragging = false
+        targetSlotID = nil
+        targetIsDeck = false
+
+        // Dropped back over the deck: leave it where it was.
+        if deckFrame.insetBy(dx: -12, dy: -12).contains(location) { return }
+
+        // Dropped over a board card: land just before that slot. Anywhere
+        // else on the day: append.
+        var index = store.compendium.board.slots.count
+        if let over = cardFrames.first(where: { $0.value.contains(location) })?.key,
+           let slot = store.compendium.board.slots.firstIndex(of: over),
+           slot < index {
+            index = slot
+        }
+
+        if store.placeCard(card.id, at: index) {
+            Haptics.drop()
+            whisper.show("in.")
+        } else {
+            whisper.show("three cards is the table. Take one out first.")
         }
     }
 
