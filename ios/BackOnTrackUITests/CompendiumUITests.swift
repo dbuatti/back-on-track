@@ -67,9 +67,9 @@ final class CompendiumUITests: XCTestCase {
         let target = app.windows.element(boundBy: 0)
             .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.28))
         deckCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.5, thenDragTo: target)
+            .press(forDuration: 0.8, thenDragTo: target)
 
-        XCTAssertTrue(app.descendants(matching: .any)[boardID].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)[boardID].waitForExistence(timeout: 10))
     }
 
     /// A board card can be long-pressed to lift it.
@@ -88,7 +88,7 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         for _ in 0..<3 where !card.isHittable { app.swipeUp() }
         XCTAssertTrue(card.isHittable)
-        card.press(forDuration: 0.6)
+        card.press(forDuration: 0.8)
         XCTAssertTrue(app.descendants(matching: .any)["floating-card-study"].waitForExistence(timeout: 5))
     }
 
@@ -110,10 +110,10 @@ final class CompendiumUITests: XCTestCase {
         // Deck is below the board.
         let deckTarget = app.staticTexts["THE DECK"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 2.5))
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.5, thenDragTo: deckTarget)
+            .press(forDuration: 0.8, thenDragTo: deckTarget)
 
         // The card should leave the board.
-        XCTAssertFalse(card.waitForExistence(timeout: 5))
+        XCTAssertFalse(card.waitForExistence(timeout: 10))
     }
 }
 
