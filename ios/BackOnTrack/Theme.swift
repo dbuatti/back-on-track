@@ -270,21 +270,25 @@ enum BotComic {
                     Tone(light:(0.604,0.388,0.369), dark:(0.333,0.200,0.200)),
                     Tone(light:(0.957,0.871,0.855), dark:(0.259,0.180,0.180)))
         case .addiction:
-            return (Tone(light:(0.851,0.573,0.478), dark:(0.478,0.271,0.208)),
-                    Tone(light:(0.612,0.353,0.263), dark:(0.290,0.153,0.114)),
-                    Tone(light:(0.965,0.867,0.827), dark:(0.235,0.153,0.114)))
+            // Deep terracotta — clearly warmer and redder than communications.
+            return (Tone(light:(0.831,0.416,0.353), dark:(0.478,0.208,0.169)),
+                    Tone(light:(0.573,0.243,0.196), dark:(0.290,0.122,0.098)),
+                    Tone(light:(0.957,0.855,0.827), dark:(0.235,0.137,0.114)))
         case .study:
-            return (Tone(light:(0.624,0.690,0.769), dark:(0.290,0.353,0.431)),
-                    Tone(light:(0.353,0.431,0.525), dark:(0.165,0.204,0.251)),
-                    Tone(light:(0.871,0.902,0.933), dark:(0.180,0.216,0.259)))
+            // Strong slate blue — distinct from housework's green.
+            return (Tone(light:(0.478,0.573,0.776), dark:(0.235,0.290,0.451)),
+                    Tone(light:(0.278,0.353,0.545), dark:(0.133,0.173,0.286)),
+                    Tone(light:(0.847,0.886,0.949), dark:(0.165,0.196,0.286)))
         case .recreation:
-            return (Tone(light:(0.886,0.690,0.541), dark:(0.478,0.333,0.224)),
-                    Tone(light:(0.635,0.439,0.290), dark:(0.275,0.188,0.122)),
-                    Tone(light:(0.965,0.886,0.824), dark:(0.235,0.176,0.125)))
+            // Bright ochre — warmer and more golden than morning's mustard.
+            return (Tone(light:(0.929,0.706,0.353), dark:(0.478,0.333,0.145)),
+                    Tone(light:(0.678,0.463,0.196), dark:(0.275,0.176,0.078)),
+                    Tone(light:(0.976,0.910,0.792), dark:(0.235,0.165,0.094)))
         case .housework:
-            return (Tone(light:(0.612,0.749,0.682), dark:(0.247,0.361,0.314)),
-                    Tone(light:(0.333,0.475,0.420), dark:(0.141,0.208,0.176)),
-                    Tone(light:(0.863,0.922,0.890), dark:(0.165,0.220,0.196)))
+            // Fresh teal-green — cooler and greener than anchors' sage.
+            return (Tone(light:(0.416,0.749,0.663), dark:(0.180,0.361,0.310)),
+                    Tone(light:(0.235,0.475,0.412), dark:(0.110,0.208,0.180)),
+                    Tone(light:(0.824,0.933,0.898), dark:(0.145,0.220,0.196)))
         case .freeTime:
             return (Tone(light:(0.776,0.663,0.776), dark:(0.416,0.310,0.439)),
                     Tone(light:(0.522,0.396,0.541), dark:(0.231,0.173,0.251)),

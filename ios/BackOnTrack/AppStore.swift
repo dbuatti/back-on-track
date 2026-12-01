@@ -130,6 +130,16 @@ final class AppStore: ObservableObject {
             UserDefaults.standard.set(true, forKey: "bot.commPresetsV1")
             persistLocal()
         }
+        // Test hook: put one chosen card on the board so drag tests are stable.
+        if ProcessInfo.processInfo.arguments.contains("-bot.seedChosen") {
+            var c = state.settings.compendium ?? .default
+            if c.board.chosenCount == 0, !c.board.slots.contains("study") {
+                c.board.slots.append("study")
+                c.board.deck.removeAll { $0 == "study" }
+            }
+            state.settings.compendium = c
+            persistLocal()
+        }
         isReady = true
         hasBootstrapped = true
     }

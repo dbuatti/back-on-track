@@ -111,6 +111,13 @@ struct CompendiumHomeView: View {
             return
         }
         let drag = dragging!
+        let moved = abs(value.translation.width) + abs(value.translation.height)
+        // A stationary release right after the long-press lift is not a drag:
+        // keep the card lifted so the user can start pulling.
+        if moved < 10 {
+            dragLocation = value.location
+            return
+        }
         let boardTarget = cardFrames.first(where: { $0.value.contains(value.location) })?.key
         let inDeck = deckFrame.insetBy(dx: -12, dy: -12).contains(value.location)
         let deckCardTarget = deckCardFrames.first(where: { $0.value.contains(value.location) })?.key
@@ -340,11 +347,13 @@ struct CompendiumHomeView: View {
                     ZoneCardView(
                         card: card,
                         progress: store.progress(for: card),
-                        palette: BotComic.zone(card.kind)
-                    ) {
-                        guard suppressTapID != card.id else { return }
-                        zoneCardID = card.id
-                    }
+                        palette: BotComic.zone(card.kind),
+                        onTap: {
+                            guard suppressTapID != card.id else { return }
+                            zoneCardID = card.id
+                        },
+                        onTakeOut: takeOutAction(for: card)
+                    )
                     .background(GeometryReader { geo in
                         Color.clear.preference(key: CardFrameKey.self,
                                               value: [card.id: geo.frame(in: .global)])
@@ -361,7 +370,7 @@ struct CompendiumHomeView: View {
                             .onEnded { _ in liftCard(card, fromDeck: false) }
                     )
                     .gesture(
-                        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                        DragGesture(minimumDistance: 10, coordinateSpace: .global)
                             .onChanged { value in
                                 trackDrag(value, card: card, fromDeck: false)
                             }
@@ -456,6 +465,15 @@ struct CompendiumHomeView: View {
 
     // MARK: Actions
 
+    private func takeOutAction(for card: DayCard) -> (() -> Void)? {
+        guard !card.kind.isEssential || store.compendium.mode.allowEssentialDrag else { return nil }
+        return {
+            store.moveCardToDeck(card.id)
+            Haptics.gentle()
+            whisper.show("back in the deck.")
+        }
+    }
+
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: Date())
         if hour < 12 { return "Good morning." }
@@ -527,61 +545,74 @@ struct ZoneCardView: View {
     let progress: CardProgress
     let palette: ZonePalette
     let onTap: () -> Void
+    var onTakeOut: (() -> Void)? = nil
 
     private var complete: Bool { progress.isComplete }
 
     var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .top, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ComicKicker(text: card.title, color: BotComic.ink.opacity(0.78))
-                        Text(card.kind.blurb)
-                            .font(.system(.caption, design: .rounded))
-                            .foregroundStyle(BotComic.ink.opacity(0.72))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 2)
-                    Image(systemName: card.kind.systemImage)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(BotComic.ink.opacity(0.8))
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(13)
-            .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
-            .background {
-                // The whole card is the bar: its face is the remaining colour,
-                // and the drained part is covered by the settled grey.
-                GeometryReader { geo in
-                    let remaining = min(1, max(0, progress.remaining))
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(BotComic.settled)
-                        Rectangle()
-                            .fill(complete ? BotComic.settled : palette.face)
-                            .frame(width: geo.size.width * remaining)
-                        if !complete && remaining < 0.999 {
-                            Rectangle()
-                                .fill(BotComic.ink.opacity(0.45))
-                                .frame(width: 2)
-                                .offset(x: geo.size.width * remaining - 1)
+        ZStack(alignment: .topTrailing) {
+            Button(action: onTap) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ComicKicker(text: card.title, color: BotComic.ink.opacity(0.78))
+                            Text(card.kind.blurb)
+                                .font(.system(.caption, design: .rounded))
+                                .foregroundStyle(BotComic.ink.opacity(0.72))
+                                .lineLimit(1)
                         }
+                        Spacer(minLength: 2)
+                        Image(systemName: card.kind.systemImage)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(BotComic.ink.opacity(0.8))
                     }
-                    .allowsHitTesting(false)
+                    Spacer(minLength: 0)
                 }
+                .padding(13)
+                .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
+                .background {
+                    GeometryReader { geo in
+                        let remaining = min(1, max(0, progress.remaining))
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(BotComic.settled)
+                            Rectangle()
+                                .fill(complete ? BotComic.settled : palette.face)
+                                .frame(width: geo.size.width * remaining)
+                            if !complete && remaining < 0.999 {
+                                Rectangle()
+                                    .fill(BotComic.ink.opacity(0.45))
+                                    .frame(width: 2)
+                                    .offset(x: geo.size.width * remaining - 1)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                    }
+                }
+                .comicPanel(face: .clear, settled: complete, bare: true)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(BotComic.ink, lineWidth: 2.5)
+                        .allowsHitTesting(false)
+                )
+                .comicSpacing()
             }
-            .comicPanel(face: .clear, settled: complete, bare: true)
-            .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .stroke(BotComic.ink, lineWidth: 2.5)
-                    .allowsHitTesting(false)
-            )
-            .comicSpacing()
+            .buttonStyle(.borderless)
+            .accessibilityLabel(accessibilityText)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("board-card-\(card.id)")
+
+            if let onTakeOut {
+                Button(action: onTakeOut) {
+                    Image(systemName: "minus.circle")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(BotComic.ink.opacity(0.7))
+                        .frame(width: 32, height: 32)
+                        .background(BotComic.paperHi.opacity(0.9), in: Circle())
+                }
+                .buttonStyle(ComicPressStyle())
+                .accessibilityLabel("Take \(card.title) out of the day")
+            }
         }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(accessibilityText)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("board-card-\(card.id)")
     }
 
     private var accessibilityText: String {

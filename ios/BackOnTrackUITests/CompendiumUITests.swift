@@ -48,35 +48,20 @@ final class CompendiumUITests: XCTestCase {
 
     /// A board card can be long-pressed to lift it.
     func testLongPressLiftsBoardCard() {
-        let app = launch()
+        let app = XCUIApplication()
+        app.launchArguments = ["-bot.localOnly", "YES", "-bot.onboardingComplete", "YES", "-bot.skipQuestionnaire", "YES", "-bot.freshBoard", "-bot.seedChosen"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        if app.buttons["Back to the day"].waitForExistence(timeout: 3) {
+            app.buttons["Back to the day"].tap()
+        }
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
 
-        var target: XCUIElement?
-        for id in ["study", "focus", "communications", "addiction", "recreation"] {
-            let candidate = app.descendants(matching: .any)["board-card-" + id]
-            if candidate.waitForExistence(timeout: 2) { target = candidate; break }
-        }
-        if target == nil {
-            // Load a card from the deck first.
-            let deckCard = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Preview.'")).element(boundBy: 0)
-            XCTAssertTrue(deckCard.waitForExistence(timeout: 8))
-            deckCard.tap()
-            let bring = app.buttons.matching(NSPredicate(format: "label == 'Bring it into the day' OR label CONTAINS 'Bring it into the day'")).element(boundBy: 0)
-            XCTAssertTrue(bring.waitForExistence(timeout: 10))
-            bring.tap()
-            Thread.sleep(forTimeInterval: 0.8)
-            for id in ["addiction", "study", "focus", "communications", "recreation"] {
-                let candidate = app.descendants(matching: .any)["board-card-" + id]
-                if candidate.waitForExistence(timeout: 4) { target = candidate; break }
-            }
-        }
-        guard let card = target else {
-            XCTFail("No draggable card on the board")
-            return
-        }
-        let cardID = card.identifier.replacingOccurrences(of: "board-card-", with: "")
+        // The test hook seeds one chosen card (study) on the board.
+        let card = app.descendants(matching: .any)["board-card-study"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
         card.press(forDuration: 0.6)
-        XCTAssertTrue(app.descendants(matching: .any)["floating-card-" + cardID].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["floating-card-study"].waitForExistence(timeout: 5))
     }
 }
 
