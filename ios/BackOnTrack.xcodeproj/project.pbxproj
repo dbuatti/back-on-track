@@ -23,6 +23,7 @@
 		2E51D18661056591E55196B1 /* WindDownModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C80AB87F21897E465773ED /* WindDownModeView.swift */; };
 		33BBA7F96CDAF9229264DD70 /* ProgramTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF57AB8C8B0F9CB1168842C1 /* ProgramTests.swift */; };
 		34059A918D941B23033DC79A /* ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC37B25D87AC935AC33AF7E8 /* ModelTests.swift */; };
+		368BE71051733F48F163757D /* ZoneGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4687DEDF08E6FB55DB584BD /* ZoneGlyph.swift */; };
 		46FEA8CC91AEBB5C1F416C5F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFF35C1265F196A8853B094F /* HomeView.swift */; };
 		4998B41A388BB641FC0522A5 /* SeedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F721963292C663E8C87902A4 /* SeedData.swift */; };
 		4EAA6639C6B0FA9A5DE4DB19 /* ProgramEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6C9F462A3F97D00BB94833 /* ProgramEngine.swift */; };
@@ -122,6 +123,7 @@
 		BEF07FA8FC50C2E9247E483F /* AppStore+Compendium.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppStore+Compendium.swift"; sourceTree = "<group>"; };
 		BFF35C1265F196A8853B094F /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C4088DAD81C9E1F605FE7527 /* DailyLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLine.swift; sourceTree = "<group>"; };
+		C4687DEDF08E6FB55DB584BD /* ZoneGlyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneGlyph.swift; sourceTree = "<group>"; };
 		CCAFA3A189EFC2A26C09BD92 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		CD337AB0B0BF21E46501E14E /* CozyTimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CozyTimeView.swift; sourceTree = "<group>"; };
 		CF57AB8C8B0F9CB1168842C1 /* ProgramTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramTests.swift; sourceTree = "<group>"; };
@@ -188,6 +190,7 @@
 				7A45B3DF6FED91FD7683BEAF /* VoiceDumpView.swift */,
 				84C80AB87F21897E465773ED /* WindDownModeView.swift */,
 				72880D31775190369EF719C4 /* WindDownView.swift */,
+				C4687DEDF08E6FB55DB584BD /* ZoneGlyph.swift */,
 				FCE38B29B7EC100B1A961355 /* ZoneView.swift */,
 			);
 			path = BackOnTrack;
@@ -404,6 +407,7 @@
 				B456640C4B6DE65EBCDAFEAF /* VoiceDumpView.swift in Sources */,
 				2E51D18661056591E55196B1 /* WindDownModeView.swift in Sources */,
 				F8E8BEF87A19FE2AB29A3445 /* WindDownView.swift in Sources */,
+				368BE71051733F48F163757D /* ZoneGlyph.swift in Sources */,
 				963810E5C1D8CD6BB700D3B9 /* ZoneView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

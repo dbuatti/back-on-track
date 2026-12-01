@@ -506,9 +506,7 @@ struct FloatingCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: card.kind.systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(BotComic.ink.opacity(0.85))
+                ZoneGlyph(kind: card.kind, size: 18, color: BotComic.ink)
                 ComicKicker(text: card.title, color: BotComic.ink.opacity(0.8))
                 Spacer(minLength: 0)
             }
@@ -776,9 +774,7 @@ struct DeckCardView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    Image(systemName: card.kind.systemImage)
-                        .font(.system(size: 24, weight: .light))
-                        .foregroundStyle(BotComic.ink.opacity(0.85))
+                    ZoneGlyph(kind: card.kind, size: 24, color: BotComic.ink)
                         .frame(width: 30, alignment: .leading)
                     Text(card.title.uppercased())
                         .font(BotComic.kickerFont)
@@ -801,7 +797,7 @@ struct DeckCardView: View {
             .shadow(color: lifted ? BotComic.ink.opacity(0.26) : .clear,
                     radius: lifted ? 14 : 0, x: 0, y: lifted ? 8 : 0)
             .animation(.spring(response: lifted ? 0.26 : 0.34, dampingFraction: 0.86), value: lifted)
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: .center) {
                 if lifted, let onPullOut {
                     Button(action: onPullOut) {
                         Text("Pull out")
@@ -813,7 +809,6 @@ struct DeckCardView: View {
                     }
                     .buttonStyle(ComicPressStyle())
                     .accessibilityIdentifier("deck-pullout-\(card.id)")
-                    .padding(.bottom, 10)
                 }
             }
         }
@@ -856,9 +851,7 @@ struct CardPreview: View {
                 .accessibilityAction(named: "Cancel") { onCancel() }
 
             VStack(spacing: 14) {
-                Image(systemName: card.kind.systemImage)
-                    .font(.system(size: 44, weight: .light))
-                    .foregroundStyle(BotComic.ink)
+                ZoneGlyph(kind: card.kind, size: 44, color: BotComic.ink)
                 ComicKicker(text: card.title, color: BotComic.ink)
                 Text(card.kind.blurb)
                     .font(.system(.subheadline, design: .rounded))
@@ -870,6 +863,7 @@ struct CardPreview: View {
                 Button("Not now", action: onCancel)
                     .font(.system(.footnote, design: .rounded).weight(.semibold))
                     .foregroundStyle(BotComic.inkSoft)
+                    .accessibilityIdentifier("preview-not-now")
             }
             .padding(22)
             .frame(width: 280, height: 320)

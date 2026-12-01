@@ -62,8 +62,8 @@ final class CompendiumUITests: XCTestCase {
         // The lifted card offers an explicit "Pull out" button that opens the
         // centred preview with a clear "Not now" escape.
         app.descendants(matching: .any)["deck-pullout-" + firstID].tap()
-        XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 10))
-        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["preview-not-now"].waitForExistence(timeout: 10))
+        app.descendants(matching: .any)["preview-not-now"].tap()
         XCTAssertTrue(deckButtons.element(boundBy: 0).waitForExistence(timeout: 5))
     }
 
