@@ -59,8 +59,9 @@ final class CompendiumUITests: XCTestCase {
         first.tap()
         let expanded = app.descendants(matching: .any)["deck-card-expanded-" + firstID]
         XCTAssertTrue(expanded.waitForExistence(timeout: 10))
-        // A second tap opens a centred preview with a clear "Not now" escape.
-        expanded.tap()
+        // The lifted card offers an explicit "Pull out" button that opens the
+        // centred preview with a clear "Not now" escape.
+        app.descendants(matching: .any)["deck-pullout-" + firstID].tap()
         XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 10))
         app.buttons["Not now"].tap()
         XCTAssertTrue(deckButtons.element(boundBy: 0).waitForExistence(timeout: 5))
@@ -84,7 +85,7 @@ final class CompendiumUITests: XCTestCase {
             deckCard.tap()
             let lifted = app.descendants(matching: .any)["deck-card-expanded-" + deckID]
             XCTAssertTrue(lifted.waitForExistence(timeout: 10))
-            lifted.tap()
+            app.descendants(matching: .any)["deck-pullout-" + deckID].tap()
             let add = app.buttons.matching(NSPredicate(format: "label == 'Add this card' OR label == 'Bring it into the day' OR label CONTAINS 'Bring it into the day'")).element(boundBy: 0)
             XCTAssertTrue(add.waitForExistence(timeout: 10))
             add.tap()

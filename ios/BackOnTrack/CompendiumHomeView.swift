@@ -403,7 +403,7 @@ struct CompendiumHomeView: View {
             }
 
             if store.compendium.board.chosenCount == 0 {
-                Text("Load in your cards in the morning — or whenever you want them.")
+                Text("Load in your cards whenever you want them.")
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -442,7 +442,7 @@ struct CompendiumHomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             ComicKicker(text: "The deck")
             if store.compendium.deckCards.isEmpty {
-                Text("Every card is on the day. That's a full table.")
+                Text("Every card is on the day.")
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
             } else {
@@ -692,7 +692,8 @@ struct DeckFanView: View {
                                 card: card,
                                 lifted: liftedID == card.id,
                                 containerWidth: container.size.width,
-                                reduceMotion: reduceMotion
+                                reduceMotion: reduceMotion,
+                                onPullOut: { onPullOut(card) }
                             )
                             // The source card leaves a gap while its preview
                             // is out, so it reads as pulled from the deck.
@@ -756,6 +757,7 @@ struct DeckCardView: View {
     let lifted: Bool
     let containerWidth: CGFloat
     let reduceMotion: Bool
+    var onPullOut: (() -> Void)? = nil
 
     private var palette: ZonePalette { BotComic.zone(card.kind) }
 
@@ -799,6 +801,21 @@ struct DeckCardView: View {
             .shadow(color: lifted ? BotComic.ink.opacity(0.26) : .clear,
                     radius: lifted ? 14 : 0, x: 0, y: lifted ? 8 : 0)
             .animation(.spring(response: lifted ? 0.26 : 0.34, dampingFraction: 0.86), value: lifted)
+            .overlay(alignment: .bottom) {
+                if lifted, let onPullOut {
+                    Button(action: onPullOut) {
+                        Text("Pull out")
+                            .font(.system(.caption, design: .rounded).weight(.bold))
+                            .foregroundStyle(BotComic.ink)
+                            .frame(width: 200, height: 36)
+                            .background(BotComic.paperHi, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(BotComic.ink, lineWidth: 1.5))
+                    }
+                    .buttonStyle(ComicPressStyle())
+                    .accessibilityIdentifier("deck-pullout-\(card.id)")
+                    .padding(.bottom, 10)
+                }
+            }
         }
         .frame(width: 260, height: 104)
         .contentShape(Rectangle())
