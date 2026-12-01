@@ -23,8 +23,12 @@ enum DayCompassEngine {
         case "unsure": add("freeTime", 0.3)
         default: break
         }
+        switch state.answers["wake"] {
+        case "late": add("freeTime", 0.3)
+        case "early": add("morning", 0.3)
+        default: break
+        }
         switch state.answers["steady"] {
-        case "morning", "sleep": add("morning", 0.8)
         case "walk", "read": add("anchors", 0.8)
         case "quiet": add("freeTime", 0.8)
         case "people": add("communications", 0.8)

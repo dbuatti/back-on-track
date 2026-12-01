@@ -40,6 +40,8 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
         let deckCard = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Preview.'")).element(boundBy: 0)
         XCTAssertTrue(deckCard.waitForExistence(timeout: 8))
+        for _ in 0..<3 where !deckCard.isHittable { app.swipeUp() }
+        XCTAssertTrue(deckCard.isHittable)
         deckCard.tap()
         XCTAssertTrue(app.descendants(matching: .any)["preview-not-now"].waitForExistence(timeout: 10))
         app.descendants(matching: .any)["preview-not-now"].tap()
@@ -53,7 +55,6 @@ final class CompendiumUITests: XCTestCase {
 
         let deckCard = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Preview.'")).element(boundBy: 0)
         XCTAssertTrue(deckCard.waitForExistence(timeout: 8))
-        if !deckCard.isHittable { app.swipeUp() }
         for _ in 0..<3 where !deckCard.isHittable { app.swipeUp() }
         XCTAssertTrue(deckCard.isHittable)
 
@@ -90,7 +91,32 @@ final class CompendiumUITests: XCTestCase {
         card.press(forDuration: 0.6)
         XCTAssertTrue(app.descendants(matching: .any)["floating-card-study"].waitForExistence(timeout: 5))
     }
+
+    /// A board card can be dragged back onto the deck.
+    func testDragBoardCardToDeck() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-bot.localOnly", "YES", "-bot.onboardingComplete", "YES", "-bot.skipQuestionnaire", "YES", "-bot.freshBoard", "-bot.seedChosen"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        if app.buttons["Back to the day"].waitForExistence(timeout: 3) {
+            app.buttons["Back to the day"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
+
+        let card = app.descendants(matching: .any)["board-card-study"]
+        for _ in 0..<3 where !card.isHittable { app.swipeUp() }
+        XCTAssertTrue(card.isHittable)
+
+        // Deck is below the board.
+        let deckTarget = app.staticTexts["THE DECK"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 2.5))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.5, thenDragTo: deckTarget)
+
+        // The card should leave the board.
+        XCTAssertFalse(card.waitForExistence(timeout: 5))
+    }
 }
+
 
 extension XCUIApplication {
     func tapCoordinate(_ point: CGPoint) {

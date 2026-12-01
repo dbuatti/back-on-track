@@ -5,6 +5,10 @@ extension AppStore {
         state.settings.dayCompass ?? DayCompassState()
     }
 
+    var dayCompassCompletedToday: Bool {
+        dayCompass.completedDay == dayKey()
+    }
+
     func dayCompassUnderstanding() -> DayCompassUnderstanding {
         let boardIds = Set(compendium.board.slots)
         return DayCompassEngine.understand(
@@ -19,6 +23,7 @@ extension AppStore {
         current.answers = answers
         current.completedAt = Date().timeIntervalSince1970 * 1000
         current.lastTriedAt = current.completedAt
+        current.completedDay = dayKey()
         state.settings.dayCompass = current
         save()
     }
@@ -46,6 +51,8 @@ extension AppStore {
         guard var current = state.settings.dayCompass else { return }
         current.answers = [:]
         current.completedAt = nil
+        current.completedDay = nil
+        current.decisions = []
         state.settings.dayCompass = current
         save()
     }

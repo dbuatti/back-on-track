@@ -201,7 +201,7 @@ struct CompendiumHomeView: View {
         .onAppear {
             let skip = UserDefaults.standard.bool(forKey: "bot.skipQuestionnaire")
                 || ProcessInfo.processInfo.arguments.contains("-bot.skipQuestionnaire")
-            if store.dayCompass.completedAt == nil && !skip {
+            if !store.dayCompassCompletedToday && !skip {
                 showQuestionnaire = true
             }
         }
@@ -624,9 +624,8 @@ struct ZoneCardView: View {
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 2)
-                        Image(systemName: card.kind.systemImage)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(BotComic.ink.opacity(0.8))
+                        ZoneGlyph(kind: card.kind, size: 16, color: BotComic.ink)
+                            .frame(width: 18, height: 18)
                     }
                     Spacer(minLength: 0)
                 }

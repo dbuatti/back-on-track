@@ -15,6 +15,8 @@ struct DayCompassView: View {
     }
 
     private let questions: [Question] = [
+        Question(id: "wake", title: "When did you wake up today?",
+                options: [("early","Before 7"),("mid","7 to 9"),("late","After 9"),("unsure","Not sure yet")]),
         Question(id: "room", title: "What do you wish you had a little more room for?",
                 options: [("learn","Learning something new"),("make","Making or building"),("people","People and messages"),("rest","Rest or unstructured time"),("move","Moving my body"),("home","My home feeling okay"),("fun","Fun and play"),("unsure","Not sure")]),
         Question(id: "steady", title: "What helps a day feel steady?",
@@ -52,13 +54,13 @@ struct DayCompassView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") {
-                        if store.dayCompass.completedAt == nil {
+                        if !store.dayCompassCompletedToday {
                             UserDefaults.standard.set(true, forKey: "bot.skipQuestionnaire")
                         }
                         dismiss()
                     }
                 }
-                if store.dayCompass.completedAt != nil {
+                if store.dayCompassCompletedToday {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Start fresh") {
                             store.resetDayCompassAnswers()
@@ -71,9 +73,15 @@ struct DayCompassView: View {
             }
         }
         .onAppear {
-            answers = store.dayCompass.answers
-            for d in store.dayCompass.decisions {
-                localStatus[d.id] = d.status == "accepted" ? "added" : "skipped"
+            if !store.dayCompassCompletedToday {
+                answers = [:]
+                localStatus = [:]
+                step = 0
+            } else {
+                answers = store.dayCompass.answers
+                for d in store.dayCompass.decisions {
+                    localStatus[d.id] = d.status == "accepted" ? "added" : "skipped"
+                }
             }
         }
     }

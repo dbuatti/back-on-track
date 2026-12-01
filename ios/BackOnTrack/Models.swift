@@ -217,13 +217,15 @@ struct DayCompassState: Codable, Hashable {
     var version: Int
     var completedAt: Double?
     var lastTriedAt: Double?
+    var completedDay: String?
     var answers: [String: String]
     var decisions: [DayCompassDecision]
 
-    init(version: Int = 1, completedAt: Double? = nil, lastTriedAt: Double? = nil, answers: [String: String] = [:], decisions: [DayCompassDecision] = []) {
+    init(version: Int = 1, completedAt: Double? = nil, lastTriedAt: Double? = nil, completedDay: String? = nil, answers: [String: String] = [:], decisions: [DayCompassDecision] = []) {
         self.version = version
         self.completedAt = completedAt
         self.lastTriedAt = lastTriedAt
+        self.completedDay = completedDay
         self.answers = answers
         self.decisions = decisions
     }
@@ -233,6 +235,7 @@ struct DayCompassState: Codable, Hashable {
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         completedAt = try c.decodeIfPresent(Double.self, forKey: .completedAt)
         lastTriedAt = try c.decodeIfPresent(Double.self, forKey: .lastTriedAt)
+        completedDay = try c.decodeIfPresent(String.self, forKey: .completedDay)
         answers = try c.decodeIfPresent([String: String].self, forKey: .answers) ?? [:]
         decisions = try c.decodeIfPresent([DayCompassDecision].self, forKey: .decisions) ?? []
     }

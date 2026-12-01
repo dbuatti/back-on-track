@@ -123,33 +123,28 @@ private struct DeckDragModifier: ViewModifier {
     var onMove: ((CGPoint) -> Void)?
     var onDrop: ((DayCard, CGPoint) -> Void)?
 
-    @State private var armed = false
     @State private var lifted = false
 
     func body(content: Content) -> some View {
         content
             .contentShape(Rectangle())
-            .simultaneousGesture(
+            .gesture(
                 LongPressGesture(minimumDuration: 0.30, maximumDistance: 30)
-                    .onEnded { _ in armed = true }
-            )
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
                     .onChanged { value in
-                        guard armed else { return }
+                        guard case .second(true, let drag?) = value else { return }
                         if !lifted {
                             lifted = true
                             dragging = true
                             Haptics.gentle()
-                            onLift?(card, value.startLocation)
+                            onLift?(card, drag.startLocation)
                         }
-                        onMove?(value.location)
+                        onMove?(drag.location)
                     }
                     .onEnded { value in
-                        if armed, lifted {
-                            onDrop?(card, value.location)
+                        if case .second(true, let drag?) = value, lifted {
+                            onDrop?(card, drag.location)
                         }
-                        armed = false
                         lifted = false
                         dragging = false
                     }
