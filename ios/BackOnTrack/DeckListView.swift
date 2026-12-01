@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The deck, shown as a plain list under a rule. No drag and drop: tap a card
-/// to preview it, then bring it into the day. Two viewing styles:
+/// The deck, shown as a plain list under a rule. Tap a card
+/// to preview it, then bring it into the day; or hold a strip and drag it
+/// onto the board. Two viewing styles:
 /// - compact: strips the same size as the cards on the table
 /// - portrait: full-size portrait cards you swipe through
 struct DeckListView: View {
@@ -13,6 +14,11 @@ struct DeckListView: View {
     var onDragOut: ((DayCard) -> Void)? = nil
     var onDragChanged: ((CGPoint) -> Void)? = nil
     var onDragEnded: ((DayCard, CGPoint) -> Void)? = nil
+    @Binding var deckDragging: Bool
+    @EnvironmentObject var whisper: WhisperManager
+
+    static func make(cards: [DayCard], style: String, onChoose: @escaping (DayCard) -> Void) -> some View { EmptyView() }
+
 
     var body: some View {
         if style == "portrait" {
@@ -42,12 +48,19 @@ struct DeckListView: View {
                 .accessibilityLabel("\(card.title). Preview.")
                 .simultaneousGesture(
                     LongPressGesture(minimumDuration: 0.28, maximumDistance: 12)
-                        .onEnded { _ in onDragOut?(card) }
+                        .onEnded { _ in
+                            deckDragging = true
+                            whisper.show("lifted")
+                            onDragOut?(card)
+                        }
                 )
                 .gesture(
-                    DragGesture(minimumDistance: 10, coordinateSpace: .global)
-                        .onChanged { value in onDragChanged?(value.location) }
-                        .onEnded { value in onDragEnded?(card, value.location) }
+                    DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { value in
+                            // Only track once a hold has registered a drag.
+                            if deckDragging { onDragChanged?(value.location) }
+                        }
+                        .onEnded { value in onDragEnded?(card, value.location); whisper.show("dropped") }
                 )
             }
         }

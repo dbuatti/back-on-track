@@ -20,6 +20,7 @@ struct CompendiumHomeView: View {
     @State private var previewCard: DayCard?
     @State private var deckFrame: CGRect = .zero
     @State private var deckDragCard: DayCard?
+    @State private var deckDragging: Bool = false
     @State private var deckCardFrames: [String: CGRect] = [:]
     @State private var targetIsDeck = false
     @State private var expandedDeckCard: String?
@@ -242,6 +243,12 @@ struct CompendiumHomeView: View {
                         .zIndex(300)
                         .allowsHitTesting(false)
                 }
+                if let card = deckDragCard {
+                    FloatingCard(card: card, velocity: dragVelocity, settling: settling)
+                        .position(x: dragLocation.x, y: dragLocation.y)
+                        .zIndex(300)
+                        .allowsHitTesting(false)
+                }
             }
             .ignoresSafeArea()
         }
@@ -459,9 +466,10 @@ struct CompendiumHomeView: View {
                     cards: store.compendium.deckCards,
                     style: store.compendium.mode.deckStyle,
                     onChoose: { openPreview($0) },
-                    onDragOut: { card in deckDragCard = card },
+                    onDragOut: { card in deckDragCard = card; whisper.show("lifted") },
                     onDragChanged: { location in dragLocation = location },
-                    onDragEnded: { card, location in endDeckDrag(card, at: location) }
+                    onDragEnded: { card, location in endDeckDrag(card, at: location) },
+                    deckDragging: $deckDragging
                 )
             }
         }
@@ -479,7 +487,7 @@ struct CompendiumHomeView: View {
     }
 
     private func endDeckDrag(_ card: DayCard, at location: CGPoint) {
-        deckDragCard = nil
+        deckDragCard = nil; whisper.show("dropped")
         // Dropped onto the board area (not back into the deck) → bring in.
         if !deckFrame.insetBy(dx: -12, dy: -12).contains(location) {
             if store.placeCard(card.id, at: store.compendium.board.slots.count) {

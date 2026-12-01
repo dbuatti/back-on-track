@@ -21,7 +21,6 @@ struct CompendiumSettingsView: View {
                     boardSection
                     deckSection
                     feelSection
-                    artDirectionSection
 
                     ComicButton("Find my best cards", systemImage: "sparkles") {
                         showDayCompass = true
@@ -224,8 +223,6 @@ struct CompendiumSettingsView: View {
 
             Divider().overlay(BotComic.rule)
 
-            Divider().overlay(BotComic.rule)
-
             VStack(alignment: .leading, spacing: 6) {
                 Text("Deck view")
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -365,7 +362,7 @@ struct CompendiumSettingsView: View {
                     .tint(BotComic.ink)
                     .accessibilityLabel("Art direction, \(family.lowercased())")
 
-                    Text(ComicArtStyle.current.note)
+                    Text(ComicArtStyle.selected(for: family).note)
                         .font(.system(.caption2, design: .rounded))
                         .foregroundStyle(BotComic.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
