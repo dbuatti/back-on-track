@@ -19,6 +19,7 @@ struct CompendiumHomeView: View {
     @State private var suppressTapID: String?
     @State private var previewCard: DayCard?
     @State private var deckFrame: CGRect = .zero
+    @State private var deckDragCard: DayCard?
     @State private var deckCardFrames: [String: CGRect] = [:]
     @State private var targetIsDeck = false
     @State private var expandedDeckCard: String?
@@ -457,7 +458,10 @@ struct CompendiumHomeView: View {
                 DeckListView(
                     cards: store.compendium.deckCards,
                     style: store.compendium.mode.deckStyle,
-                    onChoose: { openPreview($0) }
+                    onChoose: { openPreview($0) },
+                    onDragOut: { card in deckDragCard = card },
+                    onDragChanged: { location in dragLocation = location },
+                    onDragEnded: { card, location in endDeckDrag(card, at: location) }
                 )
             }
         }
@@ -471,6 +475,19 @@ struct CompendiumHomeView: View {
             store.moveCardToDeck(card.id)
             Haptics.gentle()
             whisper.show("back in the deck.")
+        }
+    }
+
+    private func endDeckDrag(_ card: DayCard, at location: CGPoint) {
+        deckDragCard = nil
+        // Dropped onto the board area (not back into the deck) → bring in.
+        if !deckFrame.insetBy(dx: -12, dy: -12).contains(location) {
+            if store.placeCard(card.id, at: store.compendium.board.slots.count) {
+                Haptics.drop()
+                whisper.show("in.")
+            } else {
+                whisper.show("three cards is the table. Take one out first.")
+            }
         }
     }
 

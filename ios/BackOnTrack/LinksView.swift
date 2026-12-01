@@ -44,7 +44,7 @@ struct LinksView: View {
                         BotSectionHeader(title: "Gmail", systemImage: "envelope")
                         Text("Open Gmail in Safari when you need it. Google sign-in above uses your Google account for sync.")
                             .font(.subheadline).foregroundStyle(BotTheme.soft)
-                        Link(destination: URL(string: "https://mail.google.com/")!) {
+                        Link(destination: URL(string: "https://mail.google.com/") ?? .documentsDirectory) {
                             Text("Open Gmail")
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14)

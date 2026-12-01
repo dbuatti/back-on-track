@@ -8,6 +8,11 @@ struct DeckListView: View {
     let cards: [DayCard]
     let style: String
     let onChoose: (DayCard) -> Void
+    /// Called when a compact strip is held and dragged out of the deck. The
+    /// parent lifts a floating card and tracks the drop on the board.
+    var onDragOut: ((DayCard) -> Void)? = nil
+    var onDragChanged: ((CGPoint) -> Void)? = nil
+    var onDragEnded: ((DayCard, CGPoint) -> Void)? = nil
 
     var body: some View {
         if style == "portrait" {
@@ -17,7 +22,8 @@ struct DeckListView: View {
         }
     }
 
-    // Compact: a vertical list of table-sized strips.
+    // Compact: a vertical list of table-sized strips. In compact mode a
+    // long-press lifts a strip out so it can be dragged onto the board.
     private var compact: some View {
         VStack(spacing: 8) {
             ForEach(cards) { card in
@@ -34,6 +40,15 @@ struct DeckListView: View {
                 }
                 .buttonStyle(ComicPressStyle())
                 .accessibilityLabel("\(card.title). Preview.")
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.28, maximumDistance: 12)
+                        .onEnded { _ in onDragOut?(card) }
+                )
+                .gesture(
+                    DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                        .onChanged { value in onDragChanged?(value.location) }
+                        .onEnded { value in onDragEnded?(card, value.location) }
+                )
             }
         }
     }

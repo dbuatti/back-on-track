@@ -75,6 +75,32 @@ final class CompendiumTests: XCTestCase {
         XCTAssertFalse(decoded?.allowEssentialDrag ?? true)
     }
 
+    func testCompendiumModePreferencesSurviveMerge() throws {
+        var local = AppState()
+        var comp = CompendiumSettings.default
+        comp.mode.deckStyle = "portrait"
+        comp.mode.askUrgeFirst = false
+        comp.mode.allowEssentialDrag = true
+        local.settings.compendium = comp
+        local.settings.updatedAt = 200
+
+        var remote = AppState()
+        remote.settings.compendium = .default
+        remote.settings.updatedAt = 100
+
+        let merged = StateMerge.merge(local: local, remote: remote)
+        XCTAssertEqual(merged.settings.compendium?.mode.deckStyle, "portrait")
+        XCTAssertFalse(merged.settings.compendium?.mode.askUrgeFirst ?? true)
+        XCTAssertTrue(merged.settings.compendium?.mode.allowEssentialDrag ?? false)
+    }
+
+    func testCompendiumModeDecodeDefaults() throws {
+        let decoded = try JSONDecoder().decode(CompendiumSettings.self, from: Data("{\"cards\":[],\"board\":{\"slots\":[],\"deck\":[]}}".utf8))
+        XCTAssertEqual(decoded.mode.deckStyle, "compact")
+        XCTAssertTrue(decoded.mode.askUrgeFirst)
+        XCTAssertFalse(decoded.mode.allowEssentialDrag)
+    }
+
     func testArtStylesProduceDistinctPalettes() {
         let riso = BotComic.zone(.morning, style: .riso)
         let city = BotComic.zone(.morning, style: .city)
