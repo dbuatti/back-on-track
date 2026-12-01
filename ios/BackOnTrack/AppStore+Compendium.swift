@@ -308,6 +308,10 @@ extension AppStore {
         updateCompendium { $0.mode.askUrgeFirst = on }
     }
 
+    func setDeckStyle(_ style: String) {
+        updateCompendium { $0.mode.deckStyle = style }
+    }
+
     /// Applies questionnaire suggestions by filling spare slots with the
     /// suggested kinds. Nothing is deleted; displaced cards return to the deck.
     func applyQuestionnaire(_ kinds: [CardKind]) {

@@ -6,7 +6,6 @@ struct CompendiumHomeView: View {
 
     @State private var showSettings = false
     @State private var zoneCardID = ""
-    @State private var expandedDeckCard: String?
     @State private var showQuestionnaire = false
     @State private var dragging: DragState?
     @State private var dragLocation: CGPoint = .zero
@@ -15,13 +14,14 @@ struct CompendiumHomeView: View {
     @State private var pressedID: String?
     @State private var settling = false
     @State private var cardFrames: [String: CGRect] = [:]
-    @State private var deckFrame: CGRect = .zero
-    @State private var deckCardFrames: [String: CGRect] = [:]
     @State private var targetSlotID: String?
-    @State private var targetIsDeck = false
     @State private var shakeCardID: String?
     @State private var suppressTapID: String?
     @State private var previewCard: DayCard?
+    @State private var deckFrame: CGRect = .zero
+    @State private var deckCardFrames: [String: CGRect] = [:]
+    @State private var targetIsDeck = false
+    @State private var expandedDeckCard: String?
     @State private var previewOrigin: CGPoint = .zero
     @State private var previewProgress: CGFloat = 0
     @State private var previewSpin: Double = 0
@@ -94,15 +94,8 @@ struct CompendiumHomeView: View {
         }
         guard dragging?.cardID == card.id else { return }
         dragLocation = value.location
-        withAnimation(.linear(duration: 0.12)) { dragVelocity = value.velocity }
+        dragVelocity = value.velocity
         updateDropTarget(value.location)
-        let velocity = value.velocity
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 90_000_000)
-            if dragging != nil, value.velocity == velocity {
-                withAnimation(.easeOut(duration: 0.18)) { dragVelocity = .zero }
-            }
-        }
     }
 
     /// Finishes a hold: drops onto a slot or the deck, or settles back.
@@ -174,7 +167,12 @@ struct CompendiumHomeView: View {
                 .padding(.top, -8)
                 .padding(.bottom, 96)
                 .onPreferenceChange(CardFrameKey.self) { cardFrames = $0 }
-                .onPreferenceChange(DeckCardFrameKey.self) { deckCardFrames = $0 }
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: DeckFrameKey.self, value: geo.frame(in: .global))
+                    }
+                }
+                .onPreferenceChange(DeckFrameKey.self) { deckFrame = $0 }
             }
             .background(BotComic.paper.ignoresSafeArea())
             .sheet(isPresented: Binding(
@@ -441,38 +439,19 @@ struct CompendiumHomeView: View {
     private var deck: some View {
         VStack(alignment: .leading, spacing: 10) {
             ComicKicker(text: "The deck")
+            Divider().overlay(BotComic.ink.opacity(0.35))
             if store.compendium.deckCards.isEmpty {
                 Text("Every card is on the day.")
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(BotComic.inkSoft)
             } else {
-                // A real fanned deck: cards overlap, lean slightly, and roll
-                // horizontally under the finger. Swipe to browse; tap once to
-                // lift a card, twice to pull it out into the preview.
-                DeckFanView(
+                DeckListView(
                     cards: store.compendium.deckCards,
-                    liftedID: $expandedDeckCard,
-                    previewID: previewCard?.id,
-                    highlighted: targetIsDeck,
-                    onLift: { card in liftCard(card, fromDeck: true) },
-                    onTrack: { value, card in trackDrag(value, card: card, fromDeck: true) },
-                    onDragEnd: { value, card in endDrag(value, card: card, fromDeck: true) },
-                    onPullOut: { card in
-                        expandedDeckCard = nil
-                        openPreview(card)
-                    }
+                    style: store.compendium.mode.deckStyle,
+                    onChoose: { openPreview($0) }
                 )
-                .frame(height: expandedDeckCard == nil ? 118 : 268)
             }
         }
-        .padding(.top, 4)
-        .background {
-            GeometryReader { geo in
-                Color.clear
-                    .preference(key: DeckFrameKey.self, value: geo.frame(in: .global))
-            }
-        }
-        .onPreferenceChange(DeckFrameKey.self) { deckFrame = $0 }
     }
 
     // MARK: Actions
@@ -640,190 +619,6 @@ struct DrainBar: View {
 /// A fanned deck of overlapping cards. Cards lean slightly, show only their
 /// top strip, and roll horizontally under the finger. Tapping lifts one;
 /// tapping the lifted one pulls it out for the centred preview.
-///
-/// The fan shape is driven by each card's live position in the named
-/// "deck" coordinate space, so it updates every frame while scrolling —
-/// the cards pivot past one another rather than simply sliding. All the
-/// intensity knobs live in `FanMetrics` so the feel can be tuned in one place.
-private enum FanMetrics {
-    static let cardWidth: CGFloat = 260
-    /// How much one card covers the next. Larger = tighter deck.
-    static let overlap: CGFloat = 104
-    /// Degrees of lean per point of distance from the fan's centre.
-    static let leanPerPoint: CGFloat = 0.042
-    /// Cap on a card's lean, in degrees.
-    static let maxLean: CGFloat = 5
-    /// Points of lift per point of distance from centre.
-    static let arcPerPoint: CGFloat = 0.022
-    /// Cap on the fan's vertical arc, in points.
-    static let maxArc: CGFloat = 9
-    /// How much cards shrink toward the edges (0...1 scale reduction at cap).
-    static let edgeShrink: CGFloat = 0.04
-}
-
-struct DeckFanView: View {
-    let cards: [DayCard]
-    @Binding var liftedID: String?
-    var previewID: String? = nil
-    var highlighted: Bool = false
-    var onLift: (DayCard) -> Void = { _ in }
-    var onTrack: (DragGesture.Value, DayCard) -> Void = { _, _ in }
-    var onDragEnd: (DragGesture.Value, DayCard) -> Void = { _, _ in }
-    let onPullOut: (DayCard) -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { container in
-            ZStack(alignment: .center) {
-                if highlighted {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(BotComic.ink.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-                        .padding(2)
-                        .scaleEffect(1.02)
-                        .transition(.opacity)
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: -FanMetrics.cardWidth + FanMetrics.overlap) {
-                        ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                            DeckCardView(
-                                card: card,
-                                lifted: liftedID == card.id,
-                                containerWidth: container.size.width,
-                                reduceMotion: reduceMotion,
-                                onPullOut: { onPullOut(card) }
-                            )
-                            // The source card leaves a gap while its preview
-                            // is out, so it reads as pulled from the deck.
-                            .opacity(previewID == card.id ? 0 : 1)
-                            .background(GeometryReader { cardGeo in
-                                Color.clear.preference(key: DeckCardFrameKey.self,
-                                                      value: [card.id: cardGeo.frame(in: .global)])
-                            })
-                            .simultaneousGesture(
-                                LongPressGesture(minimumDuration: 0.28, maximumDistance: 12)
-                                    .onEnded { _ in onLift(card) }
-                            )
-                            .gesture(
-                                DragGesture(minimumDistance: liftedID == card.id ? 400 : 8, coordinateSpace: .global)
-                                    .onChanged { value in if liftedID != card.id { onTrack(value, card) } }
-                                    .onEnded { value in if liftedID != card.id { onDragEnd(value, card) } }
-                            )
-                            .onTapGesture {
-                                if liftedID == card.id {
-                                    onPullOut(card)
-                                } else {
-                                    withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
-                                        liftedID = card.id
-                                    }
-                                    Haptics.gentle()
-                                }
-                            }
-                            // The leftmost card is the face of the deck; each
-                            // card to its right slips behind it. The lifted
-                            // one floats above everything.
-                            .zIndex(liftedID == card.id ? 1000 : Double(cards.count - index))
-                            .accessibilityLabel(liftedID == card.id
-                                ? "\(card.title). Pull out."
-                                : "\(card.title) card. Tap to lift.")
-                            .accessibilityHint("Double tap to lift. Double tap again to pull out.")
-                        }
-                    }
-                    .padding(.leading, 12)
-                    .padding(.trailing, 80)
-                    .padding(.bottom, 8)
-                }
-                .coordinateSpace(name: "deck")
-                .scrollClipDisabled()
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 4)
-                        .onChanged { _ in
-                            if liftedID != nil {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                                    liftedID = nil
-                                }
-                            }
-                        }
-                )
-            }
-        }
-    }
-}
-
-struct DeckCardView: View {
-    let card: DayCard
-    let lifted: Bool
-    let containerWidth: CGFloat
-    let reduceMotion: Bool
-    var onPullOut: (() -> Void)? = nil
-
-    private var palette: ZonePalette { BotComic.zone(card.kind) }
-
-    var body: some View {
-        GeometryReader { geo in
-            // Position in the scroll view's named space drives the fan.
-            // Because this reads live geometry, it updates every frame as
-            // the cards roll — they pivot past one another rather than
-            // simply sliding sideways.
-            let delta = geo.frame(in: .named("deck")).midX - containerWidth / 2
-            let lean = min(FanMetrics.maxLean, abs(delta) * FanMetrics.leanPerPoint)
-            let rotation = reduceMotion ? 0 : (delta < 0 ? -lean : lean)
-            let arcY = reduceMotion ? 0 : min(FanMetrics.maxArc, abs(delta) * FanMetrics.arcPerPoint)
-            let shrink = reduceMotion ? 0 : min(FanMetrics.edgeShrink,
-                                                abs(delta) / containerWidth * FanMetrics.edgeShrink * 2)
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    ZoneGlyph(kind: card.kind, size: 24, color: BotComic.ink)
-                        .frame(width: 30, alignment: .leading)
-                    Text(card.title.uppercased())
-                        .font(BotComic.kickerFont)
-                        .tracking(1.6)
-                        .foregroundStyle(BotComic.ink.opacity(0.85))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 0)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(16)
-            .frame(width: 260, height: lifted ? 178 : 104, alignment: .top)
-            .clipped()
-            .comicPanel(face: palette.soft, inkX: 5, inkY: 6)
-            .comicSpacing(7)
-            .rotationEffect(.degrees(lifted ? 0 : rotation), anchor: .bottom)
-            .offset(y: (lifted ? -20 : 0) - arcY)
-            .scaleEffect(lifted ? 1.03 : (1 - shrink))
-            .shadow(color: lifted ? BotComic.ink.opacity(0.26) : .clear,
-                    radius: lifted ? 14 : 0, x: 0, y: lifted ? 8 : 0)
-            .animation(.spring(response: lifted ? 0.26 : 0.34, dampingFraction: 0.86), value: lifted)
-            .overlay(alignment: .center) {
-                if lifted, let onPullOut {
-                    Button(action: onPullOut) {
-                        Text("Pull out")
-                            .font(.system(.caption, design: .rounded).weight(.bold))
-                            .foregroundStyle(BotComic.ink)
-                            .frame(width: 200, height: 36)
-                            .background(BotComic.paperHi, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(BotComic.ink, lineWidth: 1.5))
-                    }
-                    .buttonStyle(ComicPressStyle())
-                    .accessibilityIdentifier("deck-pullout-\(card.id)")
-                }
-            }
-        }
-        .frame(width: 260, height: 104)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("deck-card-\(lifted ? "expanded-" : "")\(card.id)")
-    }
-}
-
-/// A centred preview of a deck card. It grows out of the card's own slot in
-/// the deck, turns over once, and settles with a clear gap around it. The
-/// card keeps its full layout at every frame — only its container scales —
-/// so the text never distorts or reads back-to-front.
 struct CardPreview: View {
     let card: DayCard
     let origin: CGPoint

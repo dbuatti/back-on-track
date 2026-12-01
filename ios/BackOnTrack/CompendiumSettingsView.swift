@@ -224,6 +224,24 @@ struct CompendiumSettingsView: View {
 
             Divider().overlay(BotComic.rule)
 
+            Divider().overlay(BotComic.rule)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Deck view")
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(BotComic.ink)
+                Picker("Deck view", selection: Binding(
+                    get: { store.compendium.mode.deckStyle },
+                    set: { store.setDeckStyle($0) }
+                )) {
+                    Text("Strips").tag("compact")
+                    Text("Portrait cards").tag("portrait")
+                }
+                .pickerStyle(.segmented)
+                .tint(BotComic.ink)
+                .accessibilityLabel("Deck view")
+            }
+
             Toggle(isOn: Binding(
                 get: { store.compendium.mode.askUrgeFirst },
                 set: { store.setAskUrgeFirst($0) }

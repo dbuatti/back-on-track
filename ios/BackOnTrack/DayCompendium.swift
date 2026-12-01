@@ -177,8 +177,10 @@ struct ModeState: Codable, Hashable {
     var allowEssentialDrag: Bool
     /// Ask a quiet question before spending Time on the pull.
     var askUrgeFirst: Bool
+    /// How the deck is shown: compact strips (default) or full portrait cards.
+    var deckStyle: String
 
-    init(autoAtHour: Int = 18, endAtHour: Int = 5, autoEnabled: Bool = true, overrideDay: String = "", overrideMode: AppMode = .day, allowEssentialDrag: Bool = false, askUrgeFirst: Bool = true) {
+    init(autoAtHour: Int = 18, endAtHour: Int = 5, autoEnabled: Bool = true, overrideDay: String = "", overrideMode: AppMode = .day, allowEssentialDrag: Bool = false, askUrgeFirst: Bool = true, deckStyle: String = "compact") {
         self.autoAtHour = autoAtHour
         self.endAtHour = endAtHour
         self.autoEnabled = autoEnabled
@@ -186,6 +188,7 @@ struct ModeState: Codable, Hashable {
         self.overrideMode = overrideMode
         self.allowEssentialDrag = allowEssentialDrag
         self.askUrgeFirst = askUrgeFirst
+        self.deckStyle = deckStyle
     }
 
     init(from decoder: Decoder) throws {
@@ -198,6 +201,7 @@ struct ModeState: Codable, Hashable {
         overrideMode = AppMode(rawValue: raw) ?? .day
         allowEssentialDrag = try c.decodeIfPresent(Bool.self, forKey: .allowEssentialDrag) ?? false
         askUrgeFirst = try c.decodeIfPresent(Bool.self, forKey: .askUrgeFirst) ?? true
+        deckStyle = try c.decodeIfPresent(String.self, forKey: .deckStyle) ?? "compact"
     }
 }
 

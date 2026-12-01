@@ -26,6 +26,7 @@
 		368BE71051733F48F163757D /* ZoneGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4687DEDF08E6FB55DB584BD /* ZoneGlyph.swift */; };
 		46FEA8CC91AEBB5C1F416C5F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFF35C1265F196A8853B094F /* HomeView.swift */; };
 		4998B41A388BB641FC0522A5 /* SeedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F721963292C663E8C87902A4 /* SeedData.swift */; };
+		4E0D23E94A992D07C59EA279 /* DeckListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74AECB68090FBF3F53A6C9D1 /* DeckListView.swift */; };
 		4EAA6639C6B0FA9A5DE4DB19 /* ProgramEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6C9F462A3F97D00BB94833 /* ProgramEngine.swift */; };
 		54E1BD2EB2D7FD079A6AEDE4 /* CompendiumSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED291783EBF882E93D50315 /* CompendiumSettingsView.swift */; };
 		5CCB16E55997A7A9BEE598A7 /* LaboratoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8CD33E8B530542FF9EB63B9 /* LaboratoryView.swift */; };
@@ -102,6 +103,7 @@
 		72880D31775190369EF719C4 /* WindDownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindDownView.swift; sourceTree = "<group>"; };
 		743D2A6BE1EAAEDD8E75366A /* BackOnTrack-HealthKit.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BackOnTrack-HealthKit.entitlements"; sourceTree = "<group>"; };
 		7444F1A2608F75AA12EBD74B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		74AECB68090FBF3F53A6C9D1 /* DeckListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckListView.swift; sourceTree = "<group>"; };
 		772591DF257B9C946594F500 /* ComicPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicPanel.swift; sourceTree = "<group>"; };
 		7A45B3DF6FED91FD7683BEAF /* VoiceDumpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDumpView.swift; sourceTree = "<group>"; };
 		7CC11444E2F753CA05EFD455 /* BackOnTrackUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BackOnTrackUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -162,6 +164,7 @@
 				428B0C91AD0027A9A826FC2D /* DayCompass.swift */,
 				9303C8D29F9AAB38CFF7CDF4 /* DayCompassView.swift */,
 				21A07B6A38F0173BEED35515 /* DayCompendium.swift */,
+				74AECB68090FBF3F53A6C9D1 /* DeckListView.swift */,
 				6F55DC4EE3CD6E927097C33F /* DoneForTodayCard.swift */,
 				1D8583B12F367651A9267318 /* FocusView.swift */,
 				9FA7826C4B7A32212B34833A /* HealthKitManager.swift */,
@@ -380,6 +383,7 @@
 				9B0391CB9F17D82618824A9E /* DayCompass.swift in Sources */,
 				B2C89D8A3D0EC5E5B45F2B94 /* DayCompassView.swift in Sources */,
 				902AC28F938FB767598A2332 /* DayCompendium.swift in Sources */,
+				4E0D23E94A992D07C59EA279 /* DeckListView.swift in Sources */,
 				D823214C67C600071B20AA56 /* DoneForTodayCard.swift in Sources */,
 				12D3BF244C4F1208815C5F0A /* FocusView.swift in Sources */,
 				8DE02553C442C15344C24720 /* HealthKitManager.swift in Sources */,
