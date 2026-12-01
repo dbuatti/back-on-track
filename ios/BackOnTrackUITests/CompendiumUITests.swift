@@ -108,9 +108,10 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(card.isHittable)
 
         // Deck is below the board.
-        let deckTarget = app.staticTexts["THE DECK"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 2.5))
+        let deckTarget = app.windows.element(boundBy: 0)
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.8, thenDragTo: deckTarget)
+            .press(forDuration: 1.0, thenDragTo: deckTarget)
 
         // The card should leave the board.
         XCTAssertFalse(card.waitForExistence(timeout: 10))
