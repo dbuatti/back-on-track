@@ -107,9 +107,11 @@ struct CompendiumHomeView: View {
     }
 
     /// Finishes a hold: drops onto a slot or the deck, or settles back.
+    /// Always resolves `dragging` so a card can never be left "frozen" mid-air.
     private func endDrag(_ value: DragGesture.Value, card: DayCard, fromDeck: Bool) {
         pressedID = nil
-        guard dragging?.cardID == card.id else {
+        guard let drag = dragging, drag.cardID == card.id else {
+            // Never lifted: a short tap still opens the zone via the Button.
             if suppressTapID != card.id,
                abs(value.translation.width) < 10,
                abs(value.translation.height) < 10,
@@ -118,53 +120,54 @@ struct CompendiumHomeView: View {
             }
             return
         }
-        let drag = dragging!
         let moved = abs(value.translation.width) + abs(value.translation.height)
-        // A stationary release right after the long-press lift is not a drag:
-        // keep the card lifted so the user can start pulling.
+        // A stationary release right after the lift settles the card back.
         if moved < 10 {
-            dragLocation = value.location
+            settleBack(card, fromDeck: fromDeck)
             return
         }
         let boardTarget = cardFrames.first(where: { $0.value.contains(value.location) })?.key
-        let inDeck = deckFrame.insetBy(dx: -12, dy: -12).contains(value.location)
-        let deckCardTarget = deckCardFrames.first(where: { $0.value.contains(value.location) })?.key
 
         if let target = boardTarget, target != card.id {
+            // Dropped onto another board card: swap places.
             let swapped = store.swapCard(card.id, with: target)
             if swapped { Haptics.drop(); whisper.show("swapped.") }
             else { Haptics.locked(); whisper.show("that slot is spoken for.") }
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) { dragging = nil }
-        } else if inDeck || (deckCardTarget != nil && !fromDeck) {
+        } else if boardTarget == card.id {
+            // Released back over itself: cancel, settle into the slot.
+            settleBack(card, fromDeck: fromDeck)
+        } else {
+            // Released over the deck or empty space: back to the deck.
             store.moveCardToDeck(card.id)
             Haptics.drop()
             whisper.show("back in the deck.")
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) { dragging = nil }
-        } else {
-            // Cancelled: settle back into the source slot.
-            let sourceFrame = fromDeck ? deckCardFrames[card.id] : cardFrames[card.id]
-            if let frame = sourceFrame {
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.70)) {
-                    dragLocation = CGPoint(x: frame.midX, y: frame.midY)
-                    grabOffset = .zero
-                    settling = true
-                }
-            }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 420_000_000)
-                withAnimation(.easeOut(duration: 0.18)) {
-                    dragging = nil
-                    settling = false
-                }
-                Haptics.tap()
-            }
-            _ = drag
         }
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) { dragging = nil }
         targetSlotID = nil
         targetIsDeck = false
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
             if suppressTapID == card.id { suppressTapID = nil }
+        }
+    }
+
+    /// Settles a lifted card back into its source slot (cancelled drag).
+    private func settleBack(_ card: DayCard, fromDeck: Bool) {
+        let sourceFrame = fromDeck ? deckCardFrames[card.id] : cardFrames[card.id]
+        if let frame = sourceFrame {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.70)) {
+                dragLocation = CGPoint(x: frame.midX, y: frame.midY)
+                grabOffset = .zero
+                settling = true
+            }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 420_000_000)
+            withAnimation(.easeOut(duration: 0.18)) {
+                dragging = nil
+                settling = false
+            }
+            Haptics.tap()
         }
     }
 
@@ -237,7 +240,7 @@ struct CompendiumHomeView: View {
         }
         // Render the held card at the finger's position, offset by where the
         // finger first grabbed it, so it never jumps on lift. The gesture
-        // itself lives on the board card so it owns the touch end-to-end.
+        // itself lives on the card so it owns the touch end-to-end.
         .overlay {
             GeometryReader { geo in
                 if let drag = dragging {
@@ -380,20 +383,29 @@ struct CompendiumHomeView: View {
                     .animation(.linear(duration: 0.06).repeatCount(3, autoreverses: true), value: shakeCardID)
                     .scaleEffect(pressedID == card.id && dragging == nil ? 0.985 : 1)
                     .animation(.easeOut(duration: 0.09), value: pressedID)
-                    // The long press ARMS the lift; the drag TRACKS the finger
-                    // once lifted. Both live on the card so the touch is owned
-                    // end-to-end and nothing leaks through to the zone button.
-                    .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.28, maximumDistance: 12)
-                            .onEnded { _ in liftCard(card, fromDeck: false) }
-                    )
+                    // One gesture: long-press arms the lift, then the drag owns
+                    // the touch until release. Nothing claims the finger before
+                    // lift, so scrolling a card never locks the page, and a
+                    // held card always follows the finger to its drop.
                     .gesture(
-                        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                        LongPressGesture(minimumDuration: 0.28, maximumDistance: .greatestFiniteMagnitude)
+                            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
                             .onChanged { value in
-                                trackDrag(value, card: card, fromDeck: false)
+                                guard case .second(true, let drag?) = value else { return }
+                                if dragging == nil {
+                                    liftCard(card, fromDeck: false)
+                                }
+                                guard dragging?.cardID == card.id else { return }
+                                trackDrag(drag, card: card, fromDeck: false)
                             }
                             .onEnded { value in
-                                endDrag(value, card: card, fromDeck: false)
+                                if case .second(true, let drag?) = value {
+                                    endDrag(drag, card: card, fromDeck: false)
+                                } else if dragging?.cardID == card.id {
+                                    // Lifted but released without a drag move:
+                                    // settle back so the card can't freeze mid-air.
+                                    settleBack(card, fromDeck: false)
+                                }
                             }
                     )
                     .opacity(dragging?.cardID == card.id ? 0 : 1)
@@ -530,8 +542,7 @@ struct CompendiumHomeView: View {
         // Dropped back over the deck: leave it where it was.
         if deckFrame.insetBy(dx: -12, dy: -12).contains(location) { return }
 
-        // Dropped over a board card: land just before that slot. Anywhere
-        // else on the day: append.
+        // Dropped onto the day: bring it onto the board.
         var index = store.compendium.board.slots.count
         if let over = cardFrames.first(where: { $0.value.contains(location) })?.key,
            let slot = store.compendium.board.slots.firstIndex(of: over),

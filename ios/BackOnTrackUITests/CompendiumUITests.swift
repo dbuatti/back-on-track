@@ -88,7 +88,10 @@ final class CompendiumUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         for _ in 0..<3 where !card.isHittable { app.swipeUp() }
         XCTAssertTrue(card.isHittable)
-        card.press(forDuration: 0.8)
+        // Long-press then a short drag: real users move the finger when
+        // dragging a card, which is what lifts it into a drag.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.5, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)))
         XCTAssertTrue(app.descendants(matching: .any)["floating-card-study"].waitForExistence(timeout: 5))
     }
 
@@ -107,11 +110,11 @@ final class CompendiumUITests: XCTestCase {
         for _ in 0..<3 where !card.isHittable { app.swipeUp() }
         XCTAssertTrue(card.isHittable)
 
-        // Deck is below the board.
+        // Deck is below the board. Drag into the lower deck area.
         let deckTarget = app.windows.element(boundBy: 0)
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82))
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1.0, thenDragTo: deckTarget)
+            .press(forDuration: 0.5, thenDragTo: deckTarget)
 
         // The card should leave the board.
         XCTAssertFalse(card.waitForExistence(timeout: 10))
