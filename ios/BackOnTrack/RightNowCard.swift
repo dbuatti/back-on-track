@@ -84,7 +84,9 @@ struct RightNowCard: View {
     }
 
     private func suggestion(at date: Date) -> Suggestion {
-        let today = todayKey()
+        // A bed/wake time logged after midnight completes the previous night's
+        // record, so check the sleep-aware day key rather than today's calendar day.
+        let today = sleepDayKey(for: date)
         let record = store.state.days[today]
         let hour = Calendar.current.component(.hour, from: date)
         let mood = record?.mood

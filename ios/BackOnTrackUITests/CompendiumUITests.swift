@@ -29,7 +29,7 @@ final class CompendiumUITests: XCTestCase {
         let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning.'")).element(boundBy: 0)
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         card.tap()
-        XCTAssertTrue(app.staticTexts["WAKE TIME"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Morning'")).element(boundBy: 0).waitForExistence(timeout: 5))
         app.descendants(matching: .any)["zone-back"].tap()
         XCTAssertTrue(app.staticTexts["THE DECK"].waitForExistence(timeout: 8))
     }

@@ -336,7 +336,9 @@ final class AppStore: ObservableObject {
     }
 
     func logTime(_ kind: String) {
-        let today = todayKey()
+        // A bed/wake time logged after midnight belongs to the previous night's
+        // record, so use the sleep-aware day key rather than today's calendar day.
+        let today = sleepDayKey()
         if state.days[today] == nil { state.days[today] = DayRecord.empty(today) }
         let f = DateFormatter()
         f.dateFormat = "HH:mm"

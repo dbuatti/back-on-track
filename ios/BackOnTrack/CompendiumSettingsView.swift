@@ -333,6 +333,47 @@ struct CompendiumSettingsView: View {
         .comicSpacing()
     }
 
+    // MARK: Insights
+
+    private var insightsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Card use over time")
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(BotComic.ink)
+                Text("A quiet record of how many cards you load onto the day, day by day. No scores, no streaks.")
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            NavigationLink {
+                TelemetryView().environmentObject(store)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chart.bar")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(BotComic.ink)
+                        .frame(width: 28, height: 28)
+                        .background(BotComic.ink.opacity(0.10), in: Circle())
+                    Text("See card use over time")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(BotComic.inkFaint)
+                }
+                .padding(14)
+                .comicPanel(face: BotComic.paperHi, flat: true)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .comicPanel()
+        .comicSpacing()
+    }
+
     // MARK: Art direction
 
     private var artDirectionSection: some View {

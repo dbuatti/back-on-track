@@ -8,35 +8,102 @@ struct DayCompassView: View {
     @State private var answers: [String: String] = [:]
     @State private var localStatus: [String: String] = [:]
 
+    private enum QuestionKind {
+        case choice([(String, String)])
+        case slider(title: String, low: String, high: String, range: ClosedRange<Int>)
+    }
+
     private struct Question {
         let id: String
         let title: String
-        let options: [(String, String)]
+        let emoji: String
+        let hint: String
+        let kind: QuestionKind
     }
 
     private let questions: [Question] = [
-        Question(id: "wake", title: "When did you wake up today?",
-                options: [("early","Before 7"),("mid","7 to 9"),("late","After 9"),("unsure","Not sure yet")]),
-        Question(id: "room", title: "What do you wish you had a little more room for?",
-                options: [("learn","Learning something new"),("make","Making or building"),("people","People and messages"),("rest","Rest or unstructured time"),("move","Moving my body"),("home","My home feeling okay"),("fun","Fun and play"),("unsure","Not sure")]),
-        Question(id: "steady", title: "What helps a day feel steady?",
-                options: [("morning","A calm morning routine"),("walk","A walk or movement"),("read","Reading or journaling"),("sleep","Sleep and rest"),("quiet","Quiet time alone"),("people","Being with people"),("unsure","Not sure")]),
-        Question(id: "messages", title: "How do you feel about messages and people during the day?",
-                options: [("set_time","I like a set time for them"),("forget","I often forget to reply"),("keep_out","I'd rather keep them out of this"),("unsure","Not sure")]),
-        Question(id: "pull", title: "Is there something you enjoy that you sometimes lose track of time with?",
-                options: [("yes_track","Yes — and seeing a gentle allowance would help"),("yes_no_track","Yes — but I'd rather not measure it"),("no","No, nothing like that"),("unsure","Not sure")]),
-        Question(id: "table", title: "How much on your day table feels right?",
-                options: [("few","Just a couple of cards"),("some","Three or four"),("full","Up to five"),("unsure","I don't know yet")])
+        Question(
+            id: "wake", title: "When did you wake up today?", emoji: "🌅",
+            hint: "Pick the closest one — there's no wrong answer.",
+            kind: .choice([
+                ("early", "Before 7"),
+                ("mid", "7 to 9"),
+                ("late", "After 9"),
+                ("unsure", "Not sure yet")
+            ])
+        ),
+        Question(
+            id: "energy", title: "How's your energy right now?", emoji: "⚡",
+            hint: "Drag to where you are. This shapes how much lands on your day.",
+            kind: .slider(title: "Energy", low: "Running on empty", high: "Ready to go", range: 1...5)
+        ),
+        Question(
+            id: "room", title: "What do you want more room for today?", emoji: "🎈",
+            hint: "Pick one. You can change it any time.",
+            kind: .choice([
+                ("learn", "Learning something new"),
+                ("make", "Making or building"),
+                ("people", "People and messages"),
+                ("rest", "Rest or unstructured time"),
+                ("move", "Moving my body"),
+                ("home", "My home feeling okay"),
+                ("fun", "Fun and play"),
+                ("unsure", "Not sure")
+            ])
+        ),
+        Question(
+            id: "steady", title: "What steadies a day for you?", emoji: "🧭",
+            hint: "Pick one.",
+            kind: .choice([
+                ("morning", "A calm morning routine"),
+                ("walk", "A walk or movement"),
+                ("read", "Reading or journaling"),
+                ("sleep", "Sleep and rest"),
+                ("quiet", "Quiet time alone"),
+                ("people", "Being with people"),
+                ("unsure", "Not sure")
+            ])
+        ),
+        Question(
+            id: "messages", title: "Messages and people during the day?", emoji: "💬",
+            hint: "Pick one.",
+            kind: .choice([
+                ("set_time", "I like a set time for them"),
+                ("forget", "I often forget to reply"),
+                ("keep_out", "I'd rather keep them out of this"),
+                ("unsure", "Not sure")
+            ])
+        ),
+        Question(
+            id: "pull", title: "Something you lose track of time with?", emoji: "⏳",
+            hint: "Pick one.",
+            kind: .choice([
+                ("yes_track", "Yes — a gentle allowance would help"),
+                ("yes_no_track", "Yes — but I'd rather not measure it"),
+                ("no", "No, nothing like that"),
+                ("unsure", "Not sure")
+            ])
+        ),
+        Question(
+            id: "table", title: "How much feels right on your table today?", emoji: "🃏",
+            hint: "Pick one.",
+            kind: .choice([
+                ("few", "Just a couple of cards"),
+                ("some", "Three or four"),
+                ("full", "Up to five"),
+                ("unsure", "I don't know yet")
+            ])
+        )
     ]
 
     var body: some View {
         NavigationStack {
             ZStack {
-                BotTheme.backgroundGradient.ignoresSafeArea()
+                BotComic.paper.ignoresSafeArea()
                 VStack(spacing: 0) {
                     progress
                     ScrollView {
-                        VStack(spacing: 20) {
+                        VStack(spacing: 22) {
                             if step < questions.count {
                                 questionView(questions[step])
                             } else {
@@ -59,6 +126,7 @@ struct DayCompassView: View {
                         }
                         dismiss()
                     }
+                    .foregroundStyle(BotComic.inkSoft)
                 }
                 if store.dayCompassCompletedToday {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -88,54 +156,99 @@ struct DayCompassView: View {
     }
 
     private var progress: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ForEach(0..<(questions.count + 1), id: \.self) { i in
                 Capsule()
                     .fill(i <= step ? BotComic.ink : BotComic.rule)
                     .frame(height: 5)
+                    .frame(maxWidth: i <= step ? .infinity : 28)
             }
         }
         .padding(.horizontal, 24)
         .padding(.top, 12)
     }
 
+    // MARK: Question
+
     private func questionView(_ q: Question) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(q.title)
-                .font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(BotComic.ink)
-            Text("Pick one. You can change it any time.")
-                .font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.inkSoft)
-            VStack(spacing: 10) {
-                ForEach(q.options, id: \.0) { option in
-                    Button {
-                        answers[q.id] = option.0
-                    } label: {
-                        HStack {
-                            Text(option.1).font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.ink)
-                            Spacer()
-                            if answers[q.id] == option.0 {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(BotComic.ink)
-                            } else {
-                                Image(systemName: "circle").foregroundStyle(BotComic.inkFaint)
-                            }
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Text(q.emoji)
+                    .font(.system(size: 34))
+                Text(q.title)
+                    .font(.system(.largeTitle, design: .serif).weight(.bold))
+                    .foregroundStyle(BotComic.ink)
+            }
+            Text(q.hint)
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(BotComic.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+
+            switch q.kind {
+            case .choice(let options):
+                choiceView(q, options: options)
+            case .slider(let title, let low, let high, let range):
+                sliderView(q, title: title, low: low, high: high, range: range)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 6)
+    }
+
+    private func choiceView(_ q: Question, options: [(String, String)]) -> some View {
+        VStack(spacing: 10) {
+            ForEach(options, id: \.0) { option in
+                Button {
+                    answers[q.id] = option.0
+                } label: {
+                    HStack(spacing: 10) {
+                        Text(option.1).font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.ink)
+                        Spacer()
+                        if answers[q.id] == option.0 {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(BotComic.ink)
+                        } else {
+                            Image(systemName: "circle").foregroundStyle(BotComic.inkFaint)
                         }
-                        .padding(14)
-                        .background(answers[q.id] == option.0 ? BotComic.zone(.focus).soft.opacity(0.5) : BotComic.paperHi, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(answers[q.id] == option.0 ? BotComic.zone(.focus).soft : BotComic.rule, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .padding(14)
+                    .background(answers[q.id] == option.0 ? BotComic.zone(.focus).soft.opacity(0.5) : BotComic.paperHi, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(answers[q.id] == option.0 ? BotComic.zone(.focus).soft : BotComic.rule, lineWidth: 1))
                 }
+                .buttonStyle(.plain)
             }
         }
     }
 
+    private func sliderView(_ q: Question, title: String, low: String, high: String, range: ClosedRange<Int>) -> some View {
+        let current = Int(answers[q.id] ?? "\(range.lowerBound)") ?? range.lowerBound
+        return VStack(spacing: 14) {
+            HStack {
+                Text(title).font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(BotComic.ink)
+                Spacer()
+                Text("\(current)").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(BotComic.ink)
+            }
+            Slider(value: Binding(
+                get: { Double(current) },
+                set: { answers[q.id] = String(Int($0.rounded())) }
+            ), in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
+            .tint(BotComic.ink)
+            HStack(spacing: 0) {
+                Text(low).font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft).frame(maxWidth: .infinity)
+                Text(high).font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    // MARK: Result
+
     private var resultView: some View {
         let understanding = store.dayCompassUnderstanding()
         return VStack(alignment: .leading, spacing: 14) {
-            Text("Cards that might fit")
+            Text("Cards that might fit today")
                 .font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(BotComic.ink)
             Text("Suggestions, not a plan. Add one, some, or none.")
                 .font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
             if understanding.suggestedCardIds.isEmpty {
                 Text("Nothing to add right now. Your day is already shaped the way you chose.")
                     .font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.inkSoft)
@@ -154,8 +267,7 @@ struct DayCompassView: View {
         let kind = CardKind(rawValue: id) ?? .freeTime
         let status = localStatus[id]
         return HStack(spacing: 12) {
-            ZoneGlyph(kind: kind, size: 16, color: BotComic.zone(kind).soft)
-                .frame(width: 20, height: 20)
+            Text(kind.emoji).font(.system(size: 20))
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind.defaultTitle).font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(BotComic.ink)
                 Text(reason(for: id)).font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft)
@@ -218,10 +330,8 @@ struct DayCompassView: View {
         if store.canAddCard {
             store.placeCard(id, at: store.compendium.board.slots.count)
         } else {
-            // board full: ensure card exists in deck
             if !store.compendium.board.deck.contains(id) {
                 store.moveCardToDeck(id)
-                // moveCardToDeck disables; re-enable
             }
         }
         localStatus[id] = "added"
@@ -235,7 +345,6 @@ struct DayCompassView: View {
 
     private func undo(_ id: String) {
         localStatus.removeValue(forKey: id)
-        // revert decision? Keep simple: remove decision
         if var current = store.state.settings.dayCompass,
            let idx = current.decisions.firstIndex(where: { $0.id == id }) {
             current.decisions.remove(at: idx)
@@ -243,6 +352,8 @@ struct DayCompassView: View {
             store.save()
         }
     }
+
+    // MARK: Bottom bar
 
     private var bottomBar: some View {
         HStack(spacing: 12) {
@@ -253,9 +364,11 @@ struct DayCompassView: View {
                 }.buttonStyle(.plain)
                 .comicSpacing(4)
             }
+            let q = questions[step]
+            let answered = answers[q.id] != nil
             Button(action: advance) {
                 HStack {
-                    Text(step == questions.count ? "Done" : (answers[questions[step].id] == nil ? "Skip question" : "Continue"))
+                    Text(step == questions.count ? "Done" : (answered ? "Continue" : "Skip question"))
                     Image(systemName: "arrow.right")
                 }
                 .font(.headline).frame(maxWidth: .infinity).frame(height: 50)
@@ -272,6 +385,8 @@ struct DayCompassView: View {
                 .padding(.bottom, 3)
             }
             .buttonStyle(.plain)
+            .disabled(!answered && step != questions.count)
+            .opacity(!answered && step != questions.count ? 0.5 : 1)
         }
         .padding(20)
     }
@@ -287,3 +402,5 @@ struct DayCompassView: View {
         }
     }
 }
+
+

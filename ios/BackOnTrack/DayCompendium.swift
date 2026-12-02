@@ -47,6 +47,20 @@ enum CardKind: String, Codable, CaseIterable, Hashable, Identifiable {
         }
     }
 
+    var emoji: String {
+        switch self {
+        case .morning: return "🌅"
+        case .anchors: return "🌿"
+        case .focus: return "🎯"
+        case .communications: return "💬"
+        case .addiction: return "⏳"
+        case .study: return "📖"
+        case .recreation: return "🎲"
+        case .housework: return "🧹"
+        case .freeTime: return "✨"
+        }
+    }
+
     var defaultProgress: ProgressMode {
         switch self {
         case .focus, .communications: return .timer

@@ -70,6 +70,7 @@ extension AppStore {
             if let idx = c.cards.firstIndex(where: { $0.id == id }) { c.cards[idx].enabled = true }
             placed = true
         }
+        if placed { TelemetryManager.shared.noteCardPlaced() }
         return placed
     }
 

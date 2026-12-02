@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		04A6645EB1A43A5BE122F851 /* CompendiumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89CEF2D2054141CE89E09180 /* CompendiumTests.swift */; };
+		087BCBB953866F17C5C21AC8 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 041EB3C7C71BF7E8E2C0A6CC /* Telemetry.swift */; };
 		123D38D8FC43A72A208BBEFF /* ComicPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 772591DF257B9C946594F500 /* ComicPanel.swift */; };
 		12D3BF244C4F1208815C5F0A /* FocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D8583B12F367651A9267318 /* FocusView.swift */; };
 		1514B8251BADE97C438FC0FA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7444F1A2608F75AA12EBD74B /* Assets.xcassets */; };
@@ -82,6 +83,7 @@
 
 /* Begin PBXFileReference section */
 		0219275011AE3E910A692A7D /* Program30.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Program30.swift; sourceTree = "<group>"; };
+		041EB3C7C71BF7E8E2C0A6CC /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
 		04525C375C067B32E4631180 /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
 		06C90A26A084DF1DF1C26109 /* BackOnTrackTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BackOnTrackTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		15D725D7231C6FE3C8B53882 /* CompendiumHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompendiumHomeView.swift; sourceTree = "<group>"; };
@@ -188,6 +190,7 @@
 				A1AFA8C8EC8DE8791A13B11F /* SmallWinCard.swift */,
 				BA736DE086E04D945509931E /* StateMerge.swift */,
 				EDB9DF4C394D135EEC66E7CD /* SupabaseManager.swift */,
+				041EB3C7C71BF7E8E2C0A6CC /* Telemetry.swift */,
 				DE124CB61129605AE0815B65 /* Theme.swift */,
 				399A79C45D9ADAE207802EE2 /* Uplift.swift */,
 				7A45B3DF6FED91FD7683BEAF /* VoiceDumpView.swift */,
@@ -406,6 +409,7 @@
 				A6295597DBDAE93958301EFF /* SmallWinCard.swift in Sources */,
 				F92EDDB1AF86E9C6CD8AD270 /* StateMerge.swift in Sources */,
 				2B21F0F5FED74CA33F63BC73 /* SupabaseManager.swift in Sources */,
+				087BCBB953866F17C5C21AC8 /* Telemetry.swift in Sources */,
 				85DB54B4550749E9DC982B4E /* Theme.swift in Sources */,
 				E54390EB9A6813C04AEF2CB4 /* Uplift.swift in Sources */,
 				B456640C4B6DE65EBCDAFEAF /* VoiceDumpView.swift in Sources */,
