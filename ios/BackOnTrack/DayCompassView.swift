@@ -7,10 +7,12 @@ struct DayCompassView: View {
     @State private var step = 0
     @State private var answers: [String: String] = [:]
     @State private var localStatus: [String: String] = [:]
+    @State private var wakeDate = Date()
 
     private enum QuestionKind {
         case choice([(String, String)])
         case slider(title: String, low: String, high: String, range: ClosedRange<Int>)
+        case wakeTime
     }
 
     private struct Question {
@@ -23,14 +25,9 @@ struct DayCompassView: View {
 
     private let questions: [Question] = [
         Question(
-            id: "wake", title: "When did you wake up today?", emoji: "🌅",
-            hint: "Pick the closest one — there's no wrong answer.",
-            kind: .choice([
-                ("early", "Before 7"),
-                ("mid", "7 to 9"),
-                ("late", "After 9"),
-                ("unsure", "Not sure yet")
-            ])
+            id: "wake", title: "When did you wake up?", emoji: "🌅",
+            hint: "Set the time — it logs to your sleep record, same as Wind down.",
+            kind: .wakeTime
         ),
         Question(
             id: "energy", title: "How's your energy right now?", emoji: "⚡",
@@ -133,7 +130,9 @@ struct DayCompassView: View {
                         Button("Start fresh") {
                             store.resetDayCompassAnswers()
                             answers = [:]
+                            localStatus = [:]
                             step = 0
+                            wakeDate = Date()
                         }
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundStyle(BotComic.inkSoft)
@@ -146,10 +145,15 @@ struct DayCompassView: View {
                 answers = [:]
                 localStatus = [:]
                 step = 0
+                wakeDate = Date()
             } else {
                 answers = store.dayCompass.answers
                 for d in store.dayCompass.decisions {
                     localStatus[d.id] = d.status == "accepted" ? "added" : "skipped"
+                }
+                if let logged = answers["wake"],
+                   let date = dateFromTimeString(logged) {
+                    wakeDate = date
                 }
             }
         }
@@ -189,6 +193,8 @@ struct DayCompassView: View {
                 choiceView(q, options: options)
             case .slider(let title, let low, let high, let range):
                 sliderView(q, title: title, low: low, high: high, range: range)
+            case .wakeTime:
+                wakeTimeView(q)
             }
         }
         .padding(.horizontal, 18)
@@ -236,6 +242,43 @@ struct DayCompassView: View {
                 Text(low).font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft).frame(maxWidth: .infinity)
                 Text(high).font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft).frame(maxWidth: .infinity)
             }
+        }
+    }
+
+    // Wake time — logs to the sleep record the same way Wind down does.
+    private func wakeTimeView(_ q: Question) -> some View {
+        let alreadyLogged = answers["wake"] != nil
+        return VStack(spacing: 14) {
+            DatePicker("", selection: $wakeDate, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .frame(maxHeight: 160)
+                .disabled(alreadyLogged)
+
+            Button(alreadyLogged ? "Logged \(timeString(wakeDate))" : "Log wake time") {
+                let f = DateFormatter()
+                f.dateFormat = "HH:mm"
+                answers[q.id] = f.string(from: wakeDate)
+                store.logTime("wake")
+                Haptics.gentle()
+            }
+            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 50)
+            .background {
+                let shape = Capsule()
+                ZStack {
+                    shape.fill(BotComic.ink).offset(x: 3, y: 3)
+                    shape.fill(BotComic.ink)
+                    shape.stroke(BotComic.ink, lineWidth: 2)
+                }
+            }
+            .padding(.trailing, 3)
+            .padding(.bottom, 3)
+            .buttonStyle(.plain)
+            .disabled(alreadyLogged)
+            .opacity(alreadyLogged ? 0.5 : 1)
         }
     }
 
@@ -403,4 +446,16 @@ struct DayCompassView: View {
     }
 }
 
+// MARK: Helpers
 
+private func timeString(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.dateFormat = "HH:mm"
+    return f.string(from: date)
+}
+
+private func dateFromTimeString(_ s: String) -> Date? {
+    let f = DateFormatter()
+    f.dateFormat = "HH:mm"
+    return f.date(from: s)
+}
