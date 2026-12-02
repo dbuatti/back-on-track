@@ -136,27 +136,19 @@ struct ZoneView: View {
 
     // MARK: Wake card
 
-    /// The sleep-aware day: a wake time logged before 04:00 belongs to the
-    /// previous night's record.
-    private var sleepDay: String { sleepDayKey() }
-    private var bedTime: String? { store.state.days[sleepDay]?.bedTime }
-    private var wakeTime: String? { store.state.days[sleepDay]?.wakeTime }
+    private var wakeTime: String? { store.state.days[todayKey()]?.wakeTime }
 
     private var wakeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Image(systemName: "moon.stars.fill")
+                Image(systemName: "sunrise.fill")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(BotComic.ink.opacity(0.8))
                     .frame(width: 36, height: 36)
-                    .background(BotComic.zone(.anchors).soft, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(BotComic.zone(.morning).soft, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    ComicKicker(text: "Last night's sleep", color: BotComic.ink)
-                    if let bed = bedTime, let wake = wakeTime {
-                        Text("\(bed)  →  \(wake)")
-                            .font(.system(.caption, design: .rounded))
-                            .foregroundStyle(BotComic.inkSoft)
-                    } else if let logged = bedTime ?? wakeTime {
+                    ComicKicker(text: "Wake time", color: BotComic.ink)
+                    if let logged = wakeTime {
                         Text("Logged \(logged)")
                             .font(.system(.caption, design: .rounded))
                             .foregroundStyle(BotComic.inkSoft)
@@ -167,51 +159,26 @@ struct ZoneView: View {
                     }
                 }
                 Spacer(minLength: 6)
-                VStack(spacing: 6) {
-                    Button {
-                        store.logTime("bed")
-                        Haptics.gentle()
-                        whisper.show("bedtime noted.")
-                    } label: {
-                        Text(bedTime == nil ? "Log bedtime" : "Update bedtime")
-                            .font(.system(.caption, design: .rounded).weight(.bold))
-                            .foregroundStyle(BotComic.ink)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .frame(maxWidth: .infinity)
-                            .background {
-                                let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                ZStack {
-                                    shape.fill(BotComic.ink).offset(x: 2, y: 2)
-                                    shape.fill(BotComic.zone(.anchors).deep)
-                                    shape.stroke(BotComic.ink, lineWidth: 1.5)
-                                }
+                Button {
+                    store.logTime("wake")
+                    Haptics.gentle()
+                    whisper.show("wake time noted.")
+                } label: {
+                    Text(wakeTime == nil ? "Log wake time" : "Update wake time")
+                        .font(.system(.caption, design: .rounded).weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background {
+                            let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            ZStack {
+                                shape.fill(BotComic.ink).offset(x: 2, y: 2)
+                                shape.fill(BotComic.zone(.morning).soft)
+                                shape.stroke(BotComic.ink, lineWidth: 1.5)
                             }
-                    }
-                    .buttonStyle(ComicPressStyle())
-
-                    Button {
-                        store.logTime("wake")
-                        Haptics.gentle()
-                        whisper.show("wake time noted.")
-                    } label: {
-                        Text(wakeTime == nil ? "Log wake time" : "Update wake time")
-                            .font(.system(.caption, design: .rounded).weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .frame(maxWidth: .infinity)
-                            .background {
-                                let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                ZStack {
-                                    shape.fill(BotComic.ink).offset(x: 2, y: 2)
-                                    shape.fill(BotComic.zone(.morning).soft)
-                                    shape.stroke(BotComic.ink, lineWidth: 1.5)
-                                }
-                            }
-                    }
-                    .buttonStyle(ComicPressStyle())
+                        }
                 }
+                .buttonStyle(ComicPressStyle())
             }
         }
         .padding(14)

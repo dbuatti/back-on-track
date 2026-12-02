@@ -43,26 +43,17 @@ struct WindDownView: View {
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(BotTheme.evening.opacity(0.12), lineWidth: 1))
                     .shadow(color: BotTheme.evening.opacity(0.08), radius: 16, x: 0, y: 8)
 
-                    if let rec = store.state.days[sleepDayKey()], rec.bedTime != nil || rec.wakeTime != nil {
+                    if let rec = store.state.days[sleepDayKey()],
+                       rec.bedTime != nil, rec.wakeTime != nil {
                         lastNightCard(rec)
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
                         BotSectionHeader(title: "Sleep", systemImage: "moon.stars", tint: BotTheme.evening)
-                        timeCard(
-                            title: "Bedtime",
-                            systemImage: "bed.double",
-                            date: $bedDate,
-                            value: store.state.days[sleepDayKey()]?.bedTime,
-                            action: logBedNow
-                        )
-                        timeCard(
-                            title: "Wake time",
-                            systemImage: "sunrise",
-                            date: $wakeDate,
-                            value: store.state.days[sleepDayKey()]?.wakeTime,
-                            action: logWakeNow
-                        )
+                        timeRow(title: "Bedtime", systemImage: "bed.double", date: $bedDate, value: store.state.days[sleepDayKey()]?.bedTime, action: logBedNow)
+                        timeAdjustRow(title: "Bedtime", date: $bedDate)
+                        timeRow(title: "Wake time", systemImage: "sunrise", date: $wakeDate, value: store.state.days[sleepDayKey()]?.wakeTime, action: logWakeNow)
+                        timeAdjustRow(title: "Wake time", date: $wakeDate)
                     }
 
                     SleepTrendCard()
@@ -127,7 +118,7 @@ struct WindDownView: View {
         .onAppear(perform: load)
     }
 
-    private func timeCard(title: String, systemImage: String, date: Binding<Date>, value: String?, action: @escaping () -> Void) -> some View {
+    private func timeRow(title: String, systemImage: String, date: Binding<Date>, value: String?, action: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Image(systemName: systemImage)
@@ -153,19 +144,39 @@ struct WindDownView: View {
                 }
                 .buttonStyle(.plain)
             }
-            DisclosureGroup("Adjust time") {
-                DatePicker(title, selection: date, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .frame(maxHeight: 140)
-                    .onChange(of: date.wrappedValue) { _, _ in
-                        if title == "Bedtime" { saveBedDate() } else { saveWakeDate() }
-                    }
-            }
-            .font(.caption)
-            .foregroundStyle(BotTheme.soft)
         }
-        .botCard()
+        .padding(16)
+        .comicPanel(face: BotComic.paperHi, flat: true)
+    }
+
+    private func timeAdjustRow(title: String, date: Binding<Date>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            DatePicker(title, selection: date, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .frame(maxHeight: 160)
+                .onChange(of: date.wrappedValue) { _, _ in
+                    if title == "Bedtime" { saveBedDate() } else { saveWakeDate() }
+                }
+            Button {
+                if title == "Bedtime" { saveBedDate() } else { saveWakeDate() }
+                Haptics.gentle()
+                whisper.show("\(title) set.")
+            } label: {
+                Text("Set \(title.lowercased())")
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(BotTheme.ink, in: Capsule())
+                    .overlay(Capsule().stroke(BotTheme.ink, lineWidth: 2))
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, 3)
+            .padding(.bottom, 3)
+        }
+        .padding(16)
+        .comicPanel(face: BotComic.paperHi, flat: true)
     }
 
     private func lastNightCard(_ rec: DayRecord) -> some View {
