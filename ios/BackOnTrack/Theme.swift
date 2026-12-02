@@ -89,12 +89,14 @@ enum BotTheme {
 // with a hard ink offset on the bottom/right and a thin white keyline on the
 // top/left. Every colour stays below 0.42 saturation so the day reads calm.
 //
-// Three art directions share one layout and one night-flip machine. Only the
-// palette changes between them — controls never move, so the surface area
-// stays small. Riso is the default; city and plush are selectable in Settings.
+// Art directions share one layout and one night-flip machine. Each style
+// changes both its zone palette and the panel's printed personality (ink
+// offset, stroke weight, keyline, and corner radius), so the choice reads as
+// a real art direction rather than a colour filter. Riso is the default;
+// every other style is selectable in Settings.
 
-/// The illustration direction. Deliberately palette-only: the panel geometry,
-/// card order and 6pm wind-down are identical in all three.
+/// An illustration direction. Colour and panel geometry move together; card
+/// order, controls and the 6pm wind-down never move.
 enum ComicArtStyle: String, Codable, CaseIterable, Identifiable {
     // Set 1 — art packs
     case riso
@@ -106,6 +108,19 @@ enum ComicArtStyle: String, Codable, CaseIterable, Identifiable {
     case almanac
 
     var id: String { rawValue }
+
+    /// Visual personality for comic panels. Each style gets its own ink offset,
+    /// stroke weight, corner radius, and keyline feel.
+    var panelStyle: PanelStyle {
+        switch self {
+        case .riso: return PanelStyle(inkX: 4, inkY: 5, stroke: 2.5, keyline: 3, radius: 4, texture: .none)
+        case .city: return PanelStyle(inkX: 5, inkY: 7, stroke: 3, keyline: 2, radius: 6, texture: .halftone)
+        case .plush: return PanelStyle(inkX: 3, inkY: 4, stroke: 2, keyline: 4, radius: 8, texture: .none)
+        case .supplement: return PanelStyle(inkX: 6, inkY: 8, stroke: 2, keyline: 2, radius: 2, texture: .hatch)
+        case .dominoes: return PanelStyle(inkX: 4, inkY: 5, stroke: 3.5, keyline: 2.5, radius: 3, texture: .none)
+        case .almanac: return PanelStyle(inkX: 5, inkY: 7, stroke: 1.5, keyline: 4.5, radius: 2, texture: .grid)
+        }
+    }
 
     /// Set this style belongs to, for the Settings section heading.
     var family: String {
@@ -128,12 +143,12 @@ enum ComicArtStyle: String, Codable, CaseIterable, Identifiable {
 
     var note: String {
         switch self {
-        case .riso: return "Two-colour print. Warm and graphic."
-        case .city: return "Deeper purples, like a lit street at dusk."
-        case .plush: return "Softer pinks, like a cloth picture book."
-        case .supplement: return "Broadsheet engraving. One hatch patch per panel."
-        case .dominoes: return "Flat gouache blobs with one confident ink line."
-        case .almanac: return "Field notes. Diagram linework, pencil pink."
+        case .riso: return "Two-colour print. Warm, clean edges, no grain."
+        case .city: return "Deeper purples with a soft halftone grain."
+        case .plush: return "Softer pinks, rounder corners, quiet and cloth-like."
+        case .supplement: return "Broadsheet engraving with a fine diagonal hatch."
+        case .dominoes: return "Flat gouache. A bold ink line and no grain."
+        case .almanac: return "Blueprint field notes with a quiet graph grid."
         }
     }
 
@@ -171,6 +186,25 @@ enum ComicArtStyle: String, Codable, CaseIterable, Identifiable {
         current = style
     }
 }
+
+/// A very quiet printed texture. Kept subtle so the day stays calm.
+enum PanelTexture {
+    case none
+    case halftone
+    case hatch
+    case grid
+}
+
+/// Visual personality for a comic panel. Carried by each art style.
+struct PanelStyle {
+    var inkX: CGFloat
+    var inkY: CGFloat
+    var stroke: CGFloat
+    var keyline: CGFloat
+    var radius: CGFloat
+    var texture: PanelTexture = .none
+}
+
 
 /// A zone's three tones. Stored as adaptive Colours; the style variants are
 /// built from explicit component triples so no iOS 17 colour APIs are needed.
@@ -296,8 +330,9 @@ enum BotComic {
         }
     }
 
-    /// Build a zone palette for the selected art direction. Geometry, controls
-    /// and the 6pm flip are identical across all three — only these tones move.
+    /// Build a zone palette for the selected art direction. The panel itself
+    /// also changes shape through `ComicArtStyle.panelStyle`; card order,
+    /// controls and the 6pm flip stay identical.
     static func zone(_ kind: CardKind, style: ComicArtStyle = .current) -> ZonePalette {
         let (face, deep, soft) = tones(kind)
         switch style {

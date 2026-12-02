@@ -67,7 +67,8 @@ struct DayCompassView: View {
                             answers = [:]
                             step = 0
                         }
-                        .font(.caption)
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.inkSoft)
                     }
                 }
             }
@@ -90,7 +91,7 @@ struct DayCompassView: View {
         HStack(spacing: 8) {
             ForEach(0..<(questions.count + 1), id: \.self) { i in
                 Capsule()
-                    .fill(i <= step ? BotTheme.accent : BotTheme.line)
+                    .fill(i <= step ? BotComic.ink : BotComic.rule)
                     .frame(height: 5)
             }
         }
@@ -101,27 +102,26 @@ struct DayCompassView: View {
     private func questionView(_ q: Question) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(q.title)
-                .font(BotTheme.titleFont)
-                .foregroundStyle(BotTheme.ink)
+                .font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(BotComic.ink)
             Text("Pick one. You can change it any time.")
-                .font(.subheadline).foregroundStyle(BotTheme.soft)
+                .font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.inkSoft)
             VStack(spacing: 10) {
                 ForEach(q.options, id: \.0) { option in
                     Button {
                         answers[q.id] = option.0
                     } label: {
                         HStack {
-                            Text(option.1).font(.subheadline).foregroundStyle(BotTheme.ink)
+                            Text(option.1).font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.ink)
                             Spacer()
                             if answers[q.id] == option.0 {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(BotTheme.accent)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(BotComic.ink)
                             } else {
-                                Image(systemName: "circle").foregroundStyle(BotTheme.soft)
+                                Image(systemName: "circle").foregroundStyle(BotComic.inkFaint)
                             }
                         }
                         .padding(14)
-                        .background(answers[q.id] == option.0 ? BotTheme.accentSoft.opacity(0.4) : BotTheme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(answers[q.id] == option.0 ? BotTheme.accent.opacity(0.3) : BotTheme.line.opacity(0.3), lineWidth: 1))
+                        .background(answers[q.id] == option.0 ? BotComic.zone(.focus).soft.opacity(0.5) : BotComic.paperHi, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(answers[q.id] == option.0 ? BotComic.zone(.focus).soft : BotComic.rule, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }
@@ -133,57 +133,69 @@ struct DayCompassView: View {
         let understanding = store.dayCompassUnderstanding()
         return VStack(alignment: .leading, spacing: 14) {
             Text("Cards that might fit")
-                .font(BotTheme.titleFont).foregroundStyle(BotTheme.ink)
+                .font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(BotComic.ink)
             Text("Suggestions, not a plan. Add one, some, or none.")
-                .font(.subheadline).foregroundStyle(BotTheme.soft)
+                .font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.inkSoft)
             if understanding.suggestedCardIds.isEmpty {
                 Text("Nothing to add right now. Your day is already shaped the way you chose.")
-                    .font(.subheadline).foregroundStyle(BotTheme.soft)
-                    .padding(14).background(BotTheme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .font(.system(.subheadline, design: .rounded)).foregroundStyle(BotComic.inkSoft)
+                    .padding(14).frame(maxWidth: .infinity)
+                    .comicPanel(face: BotComic.paperHi, flat: true)
             } else {
                 ForEach(understanding.suggestedCardIds, id: \.self) { id in
                     suggestionRow(id)
                 }
             }
         }
+        .padding(.bottom, 8)
     }
 
     private func suggestionRow(_ id: String) -> some View {
         let kind = CardKind(rawValue: id) ?? .freeTime
         let status = localStatus[id]
         return HStack(spacing: 12) {
-            Image(systemName: kind.systemImage)
-                .foregroundStyle(BotTheme.accent).frame(width: 28)
+            ZoneGlyph(kind: kind, size: 16, color: BotComic.zone(kind).soft)
+                .frame(width: 20, height: 20)
             VStack(alignment: .leading, spacing: 2) {
-                Text(kind.defaultTitle).font(.subheadline.weight(.semibold)).foregroundStyle(BotTheme.ink)
-                Text(reason(for: id)).font(.caption).foregroundStyle(BotTheme.soft)
+                Text(kind.defaultTitle).font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(BotComic.ink)
+                Text(reason(for: id)).font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if status == "added" {
                 VStack(spacing: 2) {
-                    Text("Added").font(.caption.weight(.semibold)).foregroundStyle(BotTheme.sage)
-                    Button("Undo") { undo(id) }.font(.caption2).foregroundStyle(BotTheme.soft)
+                    Text("Added").font(.system(.caption2, design: .rounded).weight(.semibold)).foregroundStyle(BotComic.zone(kind).deep)
+                    Button("Undo") { undo(id) }.font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft)
+                        .buttonStyle(.plain)
                 }
             } else if status == "skipped" {
                 VStack(spacing: 2) {
-                    Text("Skipped").font(.caption.weight(.semibold)).foregroundStyle(BotTheme.soft)
-                    Button("Undo") { undo(id) }.font(.caption2).foregroundStyle(BotTheme.soft)
+                    Text("Skipped").font(.system(.caption2, design: .rounded).weight(.semibold)).foregroundStyle(BotComic.inkSoft)
+                    Button("Undo") { undo(id) }.font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft)
+                        .buttonStyle(.plain)
                 }
             } else {
                 HStack(spacing: 6) {
                     Button("Add") { accept(id) }
-                        .font(.caption.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(BotTheme.accentGradient, in: Capsule())
+                        .font(.system(.caption2, design: .rounded).weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background {
+                            let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            ZStack {
+                                shape.fill(BotComic.ink).offset(x: 2, y: 2)
+                                shape.fill(BotComic.zone(kind).face)
+                                shape.stroke(BotComic.ink, lineWidth: 1.5)
+                            }
+                        }
                         .buttonStyle(.plain)
                     Button("Not now") { skip(id) }
-                        .font(.caption).foregroundStyle(BotTheme.soft)
+                        .font(.system(.caption2, design: .rounded)).foregroundStyle(BotComic.inkSoft)
                         .buttonStyle(.plain)
                 }
             }
         }
         .padding(14)
-        .background(BotTheme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .comicPanel(face: BotComic.paperHi, flat: true)
     }
 
     private func reason(for id: String) -> String {
@@ -237,8 +249,9 @@ struct DayCompassView: View {
             if step > 0 && step < questions.count {
                 Button { step -= 1 } label: {
                     Image(systemName: "chevron.left").frame(width: 52, height: 50)
-                        .background(BotTheme.card, in: Capsule()).foregroundStyle(BotTheme.ink)
+                        .background(BotComic.paperHi, in: Capsule()).foregroundStyle(BotComic.ink)
                 }.buttonStyle(.plain)
+                .comicSpacing(4)
             }
             Button(action: advance) {
                 HStack {
@@ -246,7 +259,17 @@ struct DayCompassView: View {
                     Image(systemName: "arrow.right")
                 }
                 .font(.headline).frame(maxWidth: .infinity).frame(height: 50)
-                .background(BotTheme.accentGradient, in: Capsule()).foregroundStyle(.white)
+                .background {
+                    let shape = Capsule()
+                    ZStack {
+                        shape.fill(BotComic.ink).offset(x: 3, y: 3)
+                        shape.fill(BotComic.ink)
+                        shape.stroke(BotComic.ink, lineWidth: 2)
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(.trailing, 3)
+                .padding(.bottom, 3)
             }
             .buttonStyle(.plain)
         }

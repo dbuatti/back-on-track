@@ -53,7 +53,7 @@ struct FocusView: View {
                     focusView
                 }
             }
-            .botBackground()
+            .background(BotComic.paper.ignoresSafeArea())
             .navigationBarHidden(true)
         }
     }
@@ -62,22 +62,24 @@ struct FocusView: View {
         VStack(spacing: 20) {
             Image(systemName: "moon.zzz")
                 .font(.system(size: 44, weight: .light))
-                .foregroundStyle(BotTheme.evening)
+                .foregroundStyle(BotComic.ink)
                 .frame(width: 100, height: 100)
-                .background(BotTheme.eveningSoft, in: Circle())
+                .background(BotComic.paperLo, in: Circle())
             Text("Rest is the practice.")
-                .font(BotTheme.titleFont)
-                .foregroundStyle(BotTheme.ink)
+                .font(.system(.largeTitle, design: .serif).weight(.bold))
+                .foregroundStyle(BotComic.ink)
                 .multilineTextAlignment(.center)
             Text("No doing list today. Log sleep if you like, then let the day be quiet.")
-                .font(.subheadline)
-                .foregroundStyle(BotTheme.soft)
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(BotComic.inkSoft)
                 .multilineTextAlignment(.center)
             VStack(spacing: 10) {
-                Button("Log bedtime") { store.logTime("bed") }
-                    .modifier(SoftButtonStyle(tint: BotTheme.evening))
-                Button("Log wake time") { store.logTime("wake") }
-                    .modifier(SoftButtonStyle(tint: BotTheme.sun))
+                ComicButton("Log bedtime", systemImage: "bed.double.fill", face: BotComic.zone(.anchors).soft) {
+                    store.logTime("bed")
+                }
+                ComicButton("Log wake time", systemImage: "sunrise.fill", face: BotComic.zone(.morning).soft) {
+                    store.logTime("wake")
+                }
             }
             .padding(.horizontal, 40)
             Spacer()
@@ -89,121 +91,132 @@ struct FocusView: View {
         VStack(spacing: 16) {
             Image(systemName: "sparkles")
                 .font(.system(size: 40, weight: .light))
-                .foregroundStyle(BotTheme.accent)
+                .foregroundStyle(BotComic.ink.opacity(0.5))
+                .frame(width: 92, height: 92)
+                .background(BotComic.paperLo, in: Circle())
             Text("Nothing to focus on yet.")
-                .font(BotTheme.titleFont)
-                .foregroundStyle(BotTheme.ink)
-            Text("Add a small task from Home, or borrow one from Shelves.")
-                .font(.subheadline).foregroundStyle(BotTheme.soft)
+                .font(.system(.largeTitle, design: .serif).weight(.bold))
+                .foregroundStyle(BotComic.ink)
+                .multilineTextAlignment(.center)
+            Text("Add a small card on Home, or borrow one from Shelves.")
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(BotComic.inkSoft)
                 .multilineTextAlignment(.center)
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var focusView: some View {
         let safeIndex = min(index, sections.count - 1)
         let section = sections[safeIndex]
-        return VStack(spacing: 18) {
+        return VStack(spacing: 0) {
             Text("Focus")
-                .font(BotTheme.titleFont)
-                .foregroundStyle(BotTheme.ink)
+                .font(.system(.largeTitle, design: .serif).weight(.bold))
+                .foregroundStyle(BotComic.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 18)
                 .padding(.top, 8)
+                .padding(.bottom, 2)
 
-            if finished {
-                finishedView
-            } else {
-                VStack(spacing: 16) {
+            VStack(spacing: 14) {
+                ZStack {
                     Image(systemName: section.icon)
                         .font(.system(size: 34, weight: .light))
-                        .foregroundStyle(BotTheme.accent)
+                        .foregroundStyle(BotComic.ink.opacity(0.7))
                         .frame(width: 84, height: 84)
-                        .background(
-                            RadialGradient(colors: [BotTheme.accentSoft, BotTheme.card], center: .center, startRadius: 4, endRadius: 64),
-                            in: Circle()
-                        )
-                        .overlay(Circle().stroke(BotTheme.accent.opacity(0.12), lineWidth: 1))
+                    Circle()
+                        .stroke(BotComic.ink.opacity(0.16), lineWidth: 1.5)
+                }
 
-                    VStack(spacing: 6) {
-                        Text(section.title)
-                            .font(.system(.title2, design: .rounded).weight(.semibold))
-                            .foregroundStyle(BotTheme.ink)
-                        Text(section.line)
-                            .font(.subheadline)
-                            .foregroundStyle(BotTheme.soft)
-                            .multilineTextAlignment(.center)
+                VStack(spacing: 6) {
+                    Text(section.title)
+                        .font(.system(.title2, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Text(section.line)
+                        .font(.system(.subheadline, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .multilineTextAlignment(.center)
+                }
+
+                HStack(spacing: 6) {
+                    ForEach(0..<sections.count, id: \.self) { i in
+                        Capsule()
+                            .fill(i == safeIndex ? BotComic.ink : BotComic.rule)
+                            .frame(width: i == safeIndex ? 20 : 6, height: 6)
                     }
+                }
+                .padding(.top, 2)
 
-                    HStack(spacing: 6) {
-                        ForEach(0..<sections.count, id: \.self) { i in
-                            Circle()
-                                .fill(i == safeIndex ? BotTheme.accent : BotTheme.line)
-                                .frame(width: 7, height: 7)
-                        }
-                    }
-                    .padding(.top, 2)
-
-                    if section.isProgram {
-                        ProgramCard()
-                            .environmentObject(store)
-                    } else if section.tasks.isEmpty {
-                        Text("Nothing here yet. One quiet thing is enough.")
-                            .font(.subheadline)
-                            .foregroundStyle(BotTheme.soft)
-                            .botCard()
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(section.tasks) { task in
-                                taskRow(task)
-                                if task.id != section.tasks.last?.id {
-                                    Divider().padding(.leading, 48)
-                                }
+                if section.isProgram {
+                    ProgramCard()
+                        .environmentObject(store)
+                } else if section.tasks.isEmpty {
+                    Text("Nothing here yet. One quiet thing is enough.")
+                        .font(.system(.subheadline, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .padding(16)
+                        .frame(maxWidth: .infinity)
+                        .comicPanel(face: BotComic.paperHi, flat: true)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(section.tasks) { task in
+                            taskRow(task)
+                            if task.id != section.tasks.last?.id {
+                                Divider().overlay(BotComic.rule)
                             }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(BotTheme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(BotTheme.line.opacity(0.35), lineWidth: 1))
-                        .shadow(color: BotTheme.ink.opacity(0.04), radius: 12, x: 0, y: 6)
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .comicPanel(face: BotComic.paperHi, flat: true)
                 }
-                .padding(.horizontal, 20)
-
-                Spacer(minLength: 8)
-
-                HStack(spacing: 12) {
-                    Button { if index > 0 { index -= 1 } } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.title3)
-                            .frame(width: 52, height: 52)
-                            .background(BotTheme.card, in: Circle())
-                            .foregroundStyle(BotTheme.ink)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(index == 0)
-                    .opacity(index == 0 ? 0.4 : 1)
-
-                    Button {
-                        if index < sections.count - 1 { index += 1 }
-                        else { finished = true }
-                    } label: {
-                        Text(safeIndex == sections.count - 1 ? "Done" : "Next")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(BotTheme.accentGradient, in: Capsule())
-                            .foregroundStyle(.white)
-                    }
-                    .buttonStyle(.plain)
-
-                    if safeIndex < sections.count - 1 {
-                        Color.clear.frame(width: 52, height: 52)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
             }
+            .padding(.horizontal, 18)
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 12) {
+                Button { if index > 0 { index -= 1 } } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.title3)
+                        .frame(width: 52, height: 52)
+                        .background(BotComic.paperHi, in: Circle())
+                        .foregroundStyle(BotComic.ink)
+                }
+                .buttonStyle(.plain)
+                .disabled(index == 0)
+                .opacity(index == 0 ? 0.45 : 1)
+                .comicSpacing(4)
+
+                Button {
+                    if index < sections.count - 1 { index += 1 }
+                    else { finished = true }
+                } label: {
+                    Text(safeIndex == sections.count - 1 ? "Done" : "Next")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background {
+                            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            ZStack {
+                                shape.fill(BotComic.ink).offset(x: 3, y: 3)
+                                shape.fill(BotComic.ink)
+                                shape.stroke(BotComic.ink, lineWidth: 2)
+                            }
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.trailing, 3)
+                        .padding(.bottom, 3)
+                }
+                .buttonStyle(.plain)
+
+                if safeIndex < sections.count - 1 {
+                    Color.clear.frame(width: 52, height: 52)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 24)
         }
     }
 
@@ -211,21 +224,23 @@ struct FocusView: View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 52, weight: .light))
-                .foregroundStyle(BotTheme.sage)
+                .foregroundStyle(BotComic.ink)
+                .frame(width: 92, height: 92)
+                .background(BotComic.paperLo, in: Circle())
             Text("That's enough.")
-                .font(BotTheme.titleFont)
-                .foregroundStyle(BotTheme.ink)
+                .font(.system(.largeTitle, design: .serif).weight(.bold))
+                .foregroundStyle(BotComic.ink)
             Text("You don't need to finish everything. Come back whenever you want.")
-                .font(.subheadline)
-                .foregroundStyle(BotTheme.soft)
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(BotComic.inkSoft)
                 .multilineTextAlignment(.center)
-            Button("Start again") {
+            ComicButton("Start again") {
                 finished = false
                 index = 0
             }
-            .modifier(SoftButtonStyle(tint: BotTheme.accent))
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func taskRow(_ task: ListItem) -> some View {
@@ -234,25 +249,24 @@ struct FocusView: View {
             Button { toggle(task.id) } label: {
                 Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(checked ? BotTheme.accent : BotTheme.soft)
+                    .foregroundStyle(checked ? BotComic.ink : BotComic.inkFaint)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(task.text)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.text)
-                    .font(.subheadline)
-                    .foregroundStyle(BotTheme.ink)
-                    .strikethrough(checked, color: BotTheme.soft)
-                DisclosureGroup("Even smaller") {
-                    Text(task.small ?? "Just the smallest part.")
-                        .font(.caption)
-                        .foregroundStyle(BotTheme.soft)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(.subheadline, design: .rounded))
+                    .foregroundStyle(BotComic.ink)
+                    .strikethrough(checked, color: BotComic.inkFaint)
+                if let small = task.small, !small.isEmpty {
+                    Text(small)
+                        .font(.system(.caption2, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.caption)
-                .foregroundStyle(BotTheme.soft)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Spacer()
         }
         .padding(.vertical, 10)
@@ -270,17 +284,5 @@ struct FocusView: View {
         store.save()
         Haptics.tap()
         if !current { whisper.show() }
-    }
-}
-
-private struct SoftButtonStyle: ViewModifier {
-    let tint: Color
-    func body(content: Content) -> some View {
-        content
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .background(tint.opacity(0.14), in: Capsule())
     }
 }

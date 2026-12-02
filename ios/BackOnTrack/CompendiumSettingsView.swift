@@ -368,6 +368,30 @@ struct CompendiumSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+
+            Divider().overlay(BotComic.rule)
+
+            VStack(alignment: .leading, spacing: 6) {
+                ComicKicker(text: "Preview", color: BotComic.inkFaint)
+                HStack(spacing: 10) {
+                    Text("On the table")
+                        .font(.system(.caption2, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .comicPanel(face: BotComic.zone(.study).face)
+                    Text("In the deck")
+                        .font(.system(.caption2, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .comicPanel(face: BotComic.zone(.study).soft)
+                }
+                Text("Showing \(ComicArtStyle.current.label). Deck strips use the softer tone, so the change is quieter there.")
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

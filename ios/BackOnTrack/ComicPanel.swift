@@ -23,6 +23,7 @@ struct ComicPanel: ViewModifier {
     var inkY: CGFloat
     var keyline: CGFloat
     var stroke: CGFloat
+    var texture: PanelTexture = .none
     /// Settled panels sit flat: no offset shadow, an inset face.
     var settled: Bool
     /// Bare draws only the ink offset + stroke, no face fill. Used when the
@@ -44,6 +45,11 @@ struct ComicPanel: ViewModifier {
                         }
                         if !bare {
                             shape.fill(face)
+                            if texture != .none {
+                                PanelTextureFill(texture: texture)
+                                    .clipShape(shape)
+                                    .allowsHitTesting(false)
+                            }
                         }
                         shape.stroke(BotComic.ink, lineWidth: flat ? 1.5 : stroke)
                         if !flat {
@@ -59,33 +65,96 @@ struct ComicPanel: ViewModifier {
 }
 
 extension View {
+    /// A panel whose ink offset, stroke, keyline, and corner radius default to
+    /// the current art direction. Pass explicit values to override a single
+    /// panel without losing the style's other characteristics.
     func comicPanel(
         face: Color = BotComic.paperHi,
-        radius: CGFloat = 4,
-        inkX: CGFloat = 5,
-        inkY: CGFloat = 6,
-        keyline: CGFloat = 3,
-        stroke: CGFloat = 2.5,
+        radius: CGFloat? = nil,
+        inkX: CGFloat? = nil,
+        inkY: CGFloat? = nil,
+        keyline: CGFloat? = nil,
+        stroke: CGFloat? = nil,
         settled: Bool = false,
         bare: Bool = false,
-        flat: Bool = false
+        flat: Bool = false,
+        style: ComicArtStyle = .current
     ) -> some View {
-        modifier(ComicPanel(
+        let look = style.panelStyle
+        return modifier(ComicPanel(
             face: face,
-            radius: radius,
-            inkX: inkX,
-            inkY: inkY,
-            keyline: keyline,
-            stroke: stroke,
+            radius: radius ?? look.radius,
+            inkX: inkX ?? look.inkX,
+            inkY: inkY ?? look.inkY,
+            keyline: keyline ?? look.keyline,
+            stroke: stroke ?? look.stroke,
+            texture: look.texture,
             settled: settled,
             bare: bare,
             flat: flat
         ))
     }
 
-    /// Keeps the ink offset from colliding with the next panel.
-    func comicSpacing(_ amount: CGFloat = 7) -> some View {
-        padding(.trailing, amount).padding(.bottom, amount)
+    /// Keeps the ink offset from colliding with the next panel. Without an
+    /// explicit amount, leaves room for the current art direction's offset.
+    func comicSpacing(_ amount: CGFloat? = nil) -> some View {
+        let gap = amount ?? max(ComicArtStyle.current.panelStyle.inkX,
+                                ComicArtStyle.current.panelStyle.inkY) + 1
+        return padding(.trailing, gap).padding(.bottom, gap)
+    }
+}
+
+/// A very quiet printed texture that sits on the panel face. Kept low-contrast
+/// so it reads as paper grain, not decoration.
+struct PanelTextureFill: View {
+    let texture: PanelTexture
+
+    var body: some View {
+        Canvas { context, size in
+            let ink = BotComic.ink
+            switch texture {
+            case .none:
+                break
+            case .halftone:
+                let spacing: CGFloat = 8
+                var y: CGFloat = spacing / 2
+                while y < size.height {
+                    var x: CGFloat = spacing / 2
+                    while x < size.width {
+                        let dot = CGRect(x: x - 0.9, y: y - 0.9, width: 1.8, height: 1.8)
+                        context.fill(Path(ellipseIn: dot), with: .color(ink.opacity(0.09)))
+                        x += spacing
+                    }
+                    y += spacing
+                }
+            case .hatch:
+                var path = Path()
+                let spacing: CGFloat = 10
+                var x = -size.height
+                while x < size.width {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x + size.height, y: size.height))
+                    x += spacing
+                }
+                context.stroke(path, with: .color(ink.opacity(0.07)), lineWidth: 1)
+            case .grid:
+                var path = Path()
+                let spacing: CGFloat = 10
+                var x: CGFloat = spacing
+                while x < size.width {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: size.height))
+                    x += spacing
+                }
+                var y: CGFloat = spacing
+                while y < size.height {
+                    path.move(to: CGPoint(x: 0, y: y))
+                    path.addLine(to: CGPoint(x: size.width, y: y))
+                    y += spacing
+                }
+                context.stroke(path, with: .color(ink.opacity(0.06)), lineWidth: 0.8)
+            }
+        }
     }
 }
 

@@ -20,52 +20,63 @@ struct RightNowCard: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let suggestion = suggestion(at: context.date)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "sparkles")
-                        .font(.caption)
-                        .foregroundStyle(BotTheme.accent)
-                    Text("Right now")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(BotTheme.accent)
+                    ComicKicker(text: "Right now", color: BotComic.ink.opacity(0.85))
                     Spacer()
                     Text(timeLabel(context.date))
-                        .font(.caption2)
-                        .foregroundStyle(BotTheme.soft)
+                        .font(.system(.caption2, design: .rounded))
+                        .foregroundStyle(BotComic.inkFaint)
                 }
                 HStack(spacing: 12) {
-                    Image(systemName: suggestion.icon)
-                        .font(.title2)
-                        .foregroundStyle(suggestion.tint)
-                        .frame(width: 42, height: 42)
-                        .background(suggestion.tint.opacity(0.12), in: Circle())
+                    ZStack {
+                        Image(systemName: suggestion.icon)
+                            .font(.title2)
+                            .foregroundStyle(suggestion.tint.opacity(0.9))
+                            .frame(width: 40, height: 40)
+                        Circle()
+                            .stroke(suggestion.tint.opacity(0.35), lineWidth: 1.5)
+                    }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(suggestion.title)
-                            .font(BotTheme.headingFont)
-                            .foregroundStyle(BotTheme.ink)
+                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .foregroundStyle(BotComic.ink)
                         Text(suggestion.detail)
-                            .font(.caption)
-                            .foregroundStyle(BotTheme.soft)
+                            .font(.system(.caption, design: .rounded))
+                            .foregroundStyle(BotComic.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
+                .padding(.top, 2)
+
                 Button(disabled ? "Done for today" : actionLabel(suggestion.action)) {
                     perform(suggestion.action)
                 }
                 .disabled(disabled)
-                .opacity(disabled ? 0.5 : 1)
-                .font(.caption.weight(.semibold))
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(suggestion.tint, in: Capsule())
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    ZStack {
+                        shape.fill(BotComic.ink).offset(x: 3, y: 3)
+                        shape.fill(suggestion.tint)
+                        shape.stroke(BotComic.ink, lineWidth: 2)
+                    }
+                }
+                .padding(.trailing, 3)
+                .padding(.bottom, 3)
+                .comicSpacing(6)
                 .buttonStyle(.plain)
+                .disabled(disabled)
+                .opacity(disabled ? 0.55 : 1)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BotTheme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(suggestion.tint.opacity(0.16), lineWidth: 1))
-            .shadow(color: suggestion.tint.opacity(0.07), radius: 14, x: 0, y: 7)
+            .comicPanel(face: BotComic.paperHi, flat: true)
+            .comicSpacing()
             .sheet(isPresented: $showingPause) {
                 CodingPauseSheet().environmentObject(store)
             }
@@ -81,24 +92,24 @@ struct RightNowCard: View {
         let gap = Program.daysSince(store.state.settings.program30.lastDoneAt)
 
         if mood == "low" {
-            return Suggestion(title: "Make it smaller", detail: "One breath, one look around — whatever is least.", icon: "minus.circle", tint: BotTheme.sage, action: .anchor)
+            return Suggestion(title: "Make it smaller", detail: "One breath, one look around — whatever is least.", icon: "minus.circle", tint: BotComic.zone(.housework).soft, action: .anchor)
         }
         if hour >= 5 && hour < 12 && record?.wakeTime == nil {
-            return Suggestion(title: "Log your wake time", detail: "Even after a rough night, the real time is useful.", icon: "sunrise", tint: BotTheme.sun, action: .wake)
+            return Suggestion(title: "Log your wake time", detail: "Even after a rough night, the real time is useful.", icon: "sunrise.fill", tint: BotComic.zone(.morning).soft, action: .wake)
         }
         if hour >= 20 && record?.bedTime == nil {
-            return Suggestion(title: "Log bedtime", detail: "Whenever you get there is the right time.", icon: "bed.double", tint: BotTheme.evening, action: .bed)
+            return Suggestion(title: "Log bedtime", detail: "Whenever you get there is the right time.", icon: "bed.double.fill", tint: BotComic.zone(.anchors).deep, action: .bed)
         }
         if gap >= 3 && store.state.settings.program30.loaded {
-            return Suggestion(title: "Your invitation is waiting", detail: "Nothing to catch up on. Come back gently.", icon: "sparkles", tint: BotTheme.accent, action: .anchor)
+            return Suggestion(title: "Your invitation is waiting", detail: "Nothing to catch up on. Come back gently.", icon: "sparkles", tint: BotComic.zone(.freeTime).soft, action: .anchor)
         }
         if focus != "a gentle pause" {
-            return Suggestion(title: "A pause before \(focus.lowercased())", detail: "One minute to stop gently, if you want to.", icon: "pause.circle", tint: BotTheme.evening, action: .pause)
+            return Suggestion(title: "A pause before \(focus.lowercased())", detail: "One minute to stop gently, if you want to.", icon: "pause.circle.fill", tint: BotComic.zone(.focus).soft, action: .pause)
         }
         if record?.intention.isEmpty ?? true {
-            return Suggestion(title: "Choose one intention", detail: "A word, a feeling, a direction. Nothing more.", icon: "sparkles", tint: BotTheme.accent, action: .intention)
+            return Suggestion(title: "Choose one intention", detail: "A word, a feeling, a direction. Nothing more.", icon: "sparkles", tint: BotComic.zone(.freeTime).soft, action: .intention)
         }
-        return Suggestion(title: "Pick one small anchor", detail: "One thing, given a minute or two.", icon: "leaf", tint: BotTheme.sage, action: .anchor)
+        return Suggestion(title: "Pick one small anchor", detail: "One thing, given a minute or two.", icon: "leaf.fill", tint: BotComic.zone(.anchors).soft, action: .anchor)
     }
 
     private func actionLabel(_ action: Suggestion.Action) -> String {

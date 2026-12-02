@@ -62,12 +62,17 @@ struct RootView: View {
             if let text = whisper.text, whisper.isShowing {
                 Text(text)
                     .font(.system(.headline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(BotTheme.ink)
+                    .foregroundStyle(BotComic.ink)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().stroke(BotTheme.line.opacity(0.5), lineWidth: 1))
-                    .shadow(color: BotTheme.ink.opacity(0.08), radius: 12, x: 0, y: 5)
+                    .background {
+                        let shape = Capsule()
+                        ZStack {
+                            shape.fill(BotComic.ink).offset(x: 2, y: 2)
+                            shape.fill(BotComic.paperHi)
+                            shape.stroke(BotComic.ink, lineWidth: 1.5)
+                        }
+                    }
                     .padding(.bottom, 96)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .allowsHitTesting(false)

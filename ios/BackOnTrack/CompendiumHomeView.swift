@@ -327,18 +327,12 @@ struct CompendiumHomeView: View {
     // MARK: Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(greeting)
-                .font(BotComic.greetingFont)
-                .foregroundStyle(BotComic.ink)
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(todayString)
-                    .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(BotComic.inkSoft)
-                Spacer()
-                Text("\(store.compendium.board.chosenCount) of \(DayBoard.maxChosen) chosen")
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .foregroundStyle(BotComic.inkFaint)
+                Text(greeting)
+                    .font(BotComic.greetingFont)
+                    .foregroundStyle(BotComic.ink)
+                Spacer(minLength: 0)
                 Button { showSettings = true } label: {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 14, weight: .semibold))
@@ -349,6 +343,15 @@ struct CompendiumHomeView: View {
                 }
                 .buttonStyle(ComicPressStyle())
                 .accessibilityLabel("Make this day yours")
+            }
+            HStack(spacing: 8) {
+                Text(todayString)
+                    .font(.system(.subheadline, design: .rounded))
+                    .foregroundStyle(BotComic.inkSoft)
+                Spacer()
+                Text("\(store.compendium.board.chosenCount) of \(DayBoard.maxChosen) chosen")
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .foregroundStyle(BotComic.inkFaint)
             }
         }
         .padding(.top, 0)
@@ -425,11 +428,19 @@ struct CompendiumHomeView: View {
             }
 
             if store.compendium.board.chosenCount == 0 {
-                Text("Load in your cards whenever you want them.")
-                    .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(BotComic.inkSoft)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 8)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("The table is empty.")
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(BotComic.ink)
+                    Text("Pull a card from the deck below, or tap one to preview it first.")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(BotComic.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 4)
+                .comicPanel(face: BotComic.paperHi, flat: true)
             }
 
             if store.canAddCard {
